@@ -85,6 +85,8 @@ export class Player {
   }
 
   async tocar(desde = this.posicaoPausada) {
+    // marca antes do await: quem consultar logo depois já vê "tocando"
+    this._tocando = true;
     if (this.ctx.state === "suspended") await this.ctx.resume();
     this.pararFontes();
     if (desde >= this.duracao) desde = 0;
@@ -123,9 +125,11 @@ export class Player {
     this._tocando = false;
   }
 
-  alternar() {
+  /** Alterna e devolve o estado final (tocar espera o AudioContext acordar). */
+  async alternar(): Promise<boolean> {
     if (this._tocando) this.pausar();
-    else void this.tocar();
+    else await this.tocar();
+    return this._tocando;
   }
 
   parar() {

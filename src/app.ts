@@ -282,7 +282,7 @@ export function iniciarApp(raiz: HTMLElement) {
   // ---------- transporte ----------
   function alternarPlay() {
     if (!estado.get().audio) return;
-    player.alternar();
+    void player.alternar().then((tocando) => estado.set({ tocando }));
     estado.set({ tocando: player.tocando });
   }
 
