@@ -1,0 +1,7 @@
+# a Vercel instala e builda sozinha; nada disso precisa subir
+node_modules
+dist
+.vercel
+tools/.venv
+tools/out
+**/__pycache__
