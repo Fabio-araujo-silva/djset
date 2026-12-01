@@ -30,7 +30,7 @@
   align-items: center;
   gap: var(--g2);
   min-width: 0;
-  font-size: 30px;
+  font-size: 26px;
   line-height: 1;
   color: var(--lcd-forte);
 }
@@ -47,7 +47,7 @@
 /* número com "fantasma" dos segmentos apagados atrás */
 .lcd-num {
   display: inline-grid;
-  font-size: 40px;
+  font-size: 36px;
   line-height: 0.9;
 }
 .lcd-num > * {
@@ -75,7 +75,7 @@
 .visor-dados {
   display: flex;
   gap: var(--g6);
-  font-size: 22px;
+  font-size: 20px;
   line-height: 1;
 }
 .visor-dados b {

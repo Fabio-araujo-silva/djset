@@ -51,7 +51,8 @@
   gap: var(--g2);
   align-items: stretch;
   height: 100%;
-  min-height: 92px;
+  min-height: 80px;
+  max-height: 120px;
 }
 
 .db {
