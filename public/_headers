@@ -1,0 +1,7 @@
+# Netlify / Cloudflare Pages: isolamento pra IA usar várias threads
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+
+/sw.js
+  Cache-Control: no-cache
