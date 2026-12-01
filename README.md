@@ -64,8 +64,8 @@ Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 ### Quanto demora
 
 A IA processa a música em segmentos de 7,8 s. Numa CPU de notebook comum
-(i3 de 10ª geração, 4 threads) leva **cerca de 3x a duração da música**:
-uns 12 minutos para uma faixa de 4 minutos. Em CPUs mais fortes cai bem. A
+(i3 de 10ª geração, 4 threads) leva **cerca de 3,5x a duração da música**:
+uns 14 minutos para uma faixa de 4 minutos (medido no Chrome: 17 a 20 s por segmento de 7,8 s). Em CPUs mais fortes cai bem. A
 sobreposição "econômica" corta ~15% do tempo; o modo rápido leva segundos.
 
 ## Rodar
