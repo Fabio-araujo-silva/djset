@@ -1,0 +1,115 @@
+# Arquitetura do djset
+
+Este documento explica as decisões técnicas por trás do djset e onde cada
+coisa mora no código.
+
+## Por que tudo no navegador
+
+A pedido do projeto, nada de servidor: o áudio nunca sai da máquina, não há
+custo de GPU, e a página estática pode ser hospedada em qualquer lugar. O
+preço é velocidade. A IA roda na CPU via WebAssembly, e numa máquina modesta
+leva alguns minutos por música. Por isso existem o modo rápido e o histórico.
+
+## O modelo: HTDemucs
+
+O [HTDemucs](https://github.com/adefossez/demucs) (Demucs v4) é um U-Net
+híbrido: um ramo trabalha na forma de onda, outro no espectrograma, e um
+transformer cruzado no gargalo troca informação entre os dois. Ele separa em
+`drums`, `bass`, `other` e `vocals`, nessa ordem.
+
+Entre os modelos abertos, a família RoFormer (BS-/Mel-RoFormer) tem SDR de
+voz um pouco maior, mas é várias vezes mais pesada; para rodar numa CPU de
+navegador, o HTDemucs é o melhor equilíbrio entre qualidade e custo.
+
+### Export para ONNX (`tools/exportar_onnx.py`)
+
+Três obstáculos:
+
+1. **STFT complexa não exporta.** O `torch.onnx` falha em `torch.stft` com
+   `return_complex=True`. Solução: o grafo exportado começa depois do
+   `_spec`/`_magnitude` e termina antes do `_mask`/`_ispec`. Ele recebe o
+   áudio (`mix [1,2,L]`) e o espectro já com real/imaginário como canais
+   (`mag [1,4,2048,336]`), e devolve o espectro de cada fonte
+   (`spec [1,4,4,2048,336]`) e o ramo de tempo (`wave [1,4,2,L]`).
+2. **Fast path da atenção.** Em modo eval, o `nn.MultiheadAttention` vira o
+   operador nativo `_native_multi_head_attention`, que não tem export. O
+   script desliga com `torch.backends.mha.set_fastpath_enabled(False)`.
+3. **Tamanho.** Os pesos float32 têm 167 MB. Eles são gravados em float16
+   num arquivo externo (84 MB), fatiado em partes de 16 MB (passa em qualquer
+   hospedagem estática). O grafo continua declarando float32 e os offsets de
+   float32; o navegador expande as metades antes de abrir a sessão.
+
+`tools/verificar_onnx.py` roda o grafo (com os pesos que passaram por fp16)
+no onnxruntime e compara com o PyTorch: SDR de 60 a 89 dB por fonte.
+
+### A STFT em TypeScript (`src/dsp`, `src/separation/demucs/spec.ts`)
+
+- `fft.ts`: FFT radix-2 iterativa com twiddles e bit-reversal em cache.
+- `stft.ts`: janela de Hann periódica, `normalized=True` (escala 1/√n),
+  `center=True` com reflexão; iSTFT por overlap-add dividido pelo envelope
+  da janela², como o `torch.istft`.
+- `spec.ts`: o enchimento próprio do HTDemucs. Reflete 1,5·hop de cada lado,
+  descarta o bin de Nyquist e os 2 frames extras de cada ponta, pra o número
+  de frames ser exatamente ceil(L/hop) e alinhar com o ramo de tempo.
+
+`tests/paridade-torch.test.ts` compara com fixtures geradas pelo próprio
+HTDemucs (`tools/gerar_fixtures.py`): erro relativo < 1e-5.
+
+### Fatias e montagem (`segmentos.ts`, `separar.ts`)
+
+Port do `apply_model` com `split=True, shifts=0, overlap=0.25`:
+
+1. normaliza a música pela média e desvio da mixagem mono;
+2. corta em segmentos de 343 980 amostras (7,8 s) com passo de 75%;
+3. cada segmento é centralizado com o áudio vizinho de verdade (e zeros
+   fora da música), igual ao `TensorChunk.padded`;
+4. o resultado é somado com peso triangular e dividido pela soma dos pesos,
+   o que esconde as bordas de cada segmento, onde o modelo erra mais;
+5. desfaz a normalização.
+
+`tests/modelo.e2e.test.ts` roda esse pipeline com o onnxruntime-web (o
+mesmo do navegador) e compara com o `demucs` em Python: 57 a 61 dB de SDR.
+
+## Threads e isolamento
+
+O onnxruntime-web só usa várias threads com `SharedArrayBuffer`, que exige
+página *cross-origin isolated* (cabeçalhos COOP/COEP). Sem isso cai pra 1
+thread, e o LED "MULTI-CORE" do app fica âmbar pra avisar.
+
+A separação roda num Web Worker (`src/separation/worker.ts`), então a tela
+segue respondendo e a música continua tocando enquanto a IA trabalha. O
+cancelamento vale ao fim do segmento em andamento.
+
+## Modo rápido (`src/separation/classico`)
+
+Sem rede neural, em uma STFT de 4096 pontos:
+
+- **HPSS** (Fitzgerald, 2010): mediana ao longo do tempo realça o que é
+  sustentado (harmônico); ao longo da frequência, o que é ataque
+  (percussão). Viram máscaras de Wiener.
+- **Canal central**: em cada bin, Re(L·R*) normalizado diz quão "no meio"
+  do estéreo está o som. A voz principal quase sempre está no centro.
+- **Crossover**: a parte harmônica abaixo de ~120 Hz vai pro baixo.
+
+As quatro máscaras somam 1, então somar os stems devolve a música.
+
+## Análise
+
+- **BPM** (`audio/analise/bpm.ts`): fluxo espectral com compressão log,
+  autocorrelação com prior log-normal em 128 BPM (pra acertar a oitava), e
+  refino por pente de 16 períodos em passos de 0,01 BPM. A fase da grade usa
+  o fluxo linear, porque o log adianta o pico do ataque.
+- **Tom** (`audio/analise/tom.ts`): cromagrama de 55 Hz a 2 kHz, correlação
+  com os perfis de Krumhansl-Kessler nos 24 tons, saída em notação Camelot.
+
+## Interface
+
+Sem framework: um `h()` pra montar DOM e um store observável
+(`estado/store.ts`). Os componentes assinam só o pedaço do estado que usam.
+
+O visual "32 bits" foi pensado pra ser barato de pintar, inclusive sem
+aceleração de GPU: bisel com sombras sem blur, nada de `backdrop-filter`,
+scanlines num gradiente estático, formas de onda num canvas em meia
+resolução ampliado com `image-rendering: pixelated` e redesenhado só quando
+muda dado, tamanho ou mute. A cada quadro, só o relógio (texto), a cabeça de
+leitura (transform) e os VUs (classes) mudam.
