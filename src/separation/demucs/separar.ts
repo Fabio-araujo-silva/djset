@@ -94,6 +94,9 @@ export async function separarDemucs(
   opts.aoProgresso?.({ feitos: 0, total: offsets.length });
 
   for (let i = 0; i < offsets.length; i++) {
+    // Cede uma macrotarefa: o await do modelo só libera microtarefas, e sem
+    // isso a mensagem "cancelar" do worker nunca seria processada a tempo.
+    await new Promise((r) => setTimeout(r, 0));
     opts.sinal?.throwIfAborted();
     const off = offsets[i];
     const comp = Math.min(L, total - off);
