@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import * as ort from "onnxruntime-web/wasm";
+import type * as OrtTipos from "onnxruntime-web/wasm";
 import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import { FONTES_CLASSICO, separarClassico } from "./classico/separar";
 import { baixarModelo } from "./carregador";
@@ -15,7 +15,14 @@ import type { PedidoWorker, RespostaWorker } from "./protocolo";
  */
 declare const self: DedicatedWorkerGlobalScope;
 
-let sessao: ort.InferenceSession | null = null;
+/**
+ * O onnxruntime é importado dinamicamente de propósito: assim o vite o põe
+ * num chunk só dele. As threads do wasm nascem abrindo `import.meta.url`
+ * como worker; se o runtime estivesse embutido neste arquivo, cada thread
+ * subiria rodando o worker de separação e tudo travaria (só no build).
+ */
+let ort: typeof OrtTipos;
+let sessao: OrtTipos.InferenceSession | null = null;
 let manifesto: Manifesto | null = null;
 let preparando: Promise<void> | null = null;
 const tarefas = new Map<number, AbortController>();
@@ -31,6 +38,7 @@ function mensagemDeErro(e: unknown): string {
 }
 
 async function preparar(base: string, threads: number) {
+  ort ??= await import("onnxruntime-web/wasm");
   ort.env.wasm.wasmPaths = { wasm: wasmUrl };
   ort.env.wasm.numThreads = self.crossOriginIsolated ? threads : 1;
   const modelo = await baixarModelo(base, (p) => enviar({ tipo: "download", ...p }));
