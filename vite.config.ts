@@ -12,5 +12,8 @@ export default defineConfig({
   server: { port: 5190, headers: isolamento },
   preview: { port: 5191, headers: isolamento },
   worker: { format: "es" },
+  // O onnxruntime-web acha o próprio .wasm por import.meta.url; o
+  // pré-empacotamento do vite quebraria esse caminho no dev.
+  optimizeDeps: { exclude: ["onnxruntime-web"] },
   build: { target: "es2022", sourcemap: true },
 });
