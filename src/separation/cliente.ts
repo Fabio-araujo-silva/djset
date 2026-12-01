@@ -1,8 +1,10 @@
+import { EstimadorEta, type LeituraEta } from "./eta";
 import type { Motor, PedidoWorker, RespostaWorker } from "./protocolo";
 
 /**
  * Lado da página: conversa com o worker por promessas e callbacks.
- * Calcula o tempo restante (ETA) pela média dos segmentos já feitos.
+ * O tempo restante vem do EstimadorEta, e a cada segundo a página recebe
+ * um progresso novo mesmo sem segmento terminado, pra barra não parar.
  */
 export interface Separacao {
   fontes: string[];
@@ -16,19 +18,15 @@ export interface EventosCliente {
   aoErroGeral?: (mensagem: string) => void;
 }
 
-export interface ProgressoSeparacao {
-  fracao: number;
-  feitos: number;
-  total: number;
-  /** segundos estimados até o fim, ou null antes do primeiro segmento */
-  restante: number | null;
-}
+export type ProgressoSeparacao = LeituraEta;
 
 interface Pendente {
   resolver: (s: Separacao) => void;
   rejeitar: (e: Error) => void;
   aoProgresso?: (p: ProgressoSeparacao) => void;
-  inicio: number;
+  eta: EstimadorEta;
+  /** relógio de 1 s que reemite o progresso interpolado */
+  tique?: ReturnType<typeof setInterval>;
 }
 
 export class ClienteSeparacao {
@@ -58,7 +56,7 @@ export class ClienteSeparacao {
   ): { id: number; resultado: Promise<Separacao> } {
     const id = this.proximoId++;
     const resultado = new Promise<Separacao>((resolver, rejeitar) => {
-      this.pendentes.set(id, { resolver, rejeitar, aoProgresso: opts.aoProgresso, inicio: performance.now() });
+      this.pendentes.set(id, { resolver, rejeitar, aoProgresso: opts.aoProgresso, eta: new EstimadorEta() });
     });
     // Cópias: o original continua tocando na página enquanto o worker trabalha.
     const copias = canais.map((c) => c.slice());
@@ -75,12 +73,22 @@ export class ClienteSeparacao {
 
   encerrar() {
     this.worker.terminate();
-    for (const p of this.pendentes.values()) p.rejeitar(new Error("encerrado"));
+    for (const p of this.pendentes.values()) {
+      clearInterval(p.tique);
+      p.rejeitar(new Error("encerrado"));
+    }
     this.pendentes.clear();
   }
 
   private postar(msg: PedidoWorker, transferir: Transferable[] = []) {
     this.worker.postMessage(msg, transferir);
+  }
+
+  private tirar(id: number): Pendente | undefined {
+    const p = this.pendentes.get(id);
+    this.pendentes.delete(id);
+    if (p) clearInterval(p.tique);
+    return p;
   }
 
   private receber(msg: RespostaWorker) {
@@ -94,27 +102,24 @@ export class ClienteSeparacao {
       case "progresso": {
         const p = this.pendentes.get(msg.id);
         if (!p) break;
-        const decorrido = (performance.now() - p.inicio) / 1000;
-        const restante = msg.feitos > 0 ? (decorrido / msg.feitos) * (msg.total - msg.feitos) : null;
-        p.aoProgresso?.({ fracao: msg.feitos / msg.total, feitos: msg.feitos, total: msg.total, restante });
+        p.eta.marcar(msg.feitos, msg.total, performance.now());
+        p.tique ??= setInterval(() => p.aoProgresso?.(p.eta.ler(performance.now())), 1000);
+        p.aoProgresso?.(p.eta.ler(performance.now()));
         break;
       }
       case "resultado": {
-        const p = this.pendentes.get(msg.id);
-        this.pendentes.delete(msg.id);
+        const p = this.tirar(msg.id);
         p?.resolver({ fontes: msg.fontes, saidas: msg.saidas, segundos: msg.segundos });
         break;
       }
       case "cancelado": {
-        const p = this.pendentes.get(msg.id);
-        this.pendentes.delete(msg.id);
+        const p = this.tirar(msg.id);
         p?.rejeitar(new DOMException("cancelado", "AbortError"));
         break;
       }
       case "erro":
         if (msg.id !== undefined) {
-          const p = this.pendentes.get(msg.id);
-          this.pendentes.delete(msg.id);
+          const p = this.tirar(msg.id);
           p?.rejeitar(new Error(msg.mensagem));
         } else {
           this.preparado = false;
