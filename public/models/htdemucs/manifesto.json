@@ -1,0 +1,54 @@
+{
+  "nome": "htdemucs",
+  "fontes": [
+    "drums",
+    "bass",
+    "other",
+    "vocals"
+  ],
+  "taxa": 44100,
+  "canais": 2,
+  "segmento": 343980,
+  "frames": 336,
+  "bins": 2048,
+  "nfft": 4096,
+  "hop": 1024,
+  "grafo": {
+    "arquivo": "modelo.onnx",
+    "bytes": 6826462,
+    "sha256": "a91a8217319249bb02f5d24f92006fa898d3dcb3372745e9510a827d5d997286"
+  },
+  "pesos": {
+    "nome": "pesos.f16",
+    "formato": "float16",
+    "bytes": 83723264,
+    "partes": [
+      {
+        "arquivo": "pesos.f16.00",
+        "bytes": 16777216,
+        "sha256": "2831306c3d9e0bb5066e93c7a86bef2975ae588feb8691806683740020266e7c"
+      },
+      {
+        "arquivo": "pesos.f16.01",
+        "bytes": 16777216,
+        "sha256": "bd6078cfde9bf7d507e496e69420cabcc6c137fe75717cd1eb110213eb9ac331"
+      },
+      {
+        "arquivo": "pesos.f16.02",
+        "bytes": 16777216,
+        "sha256": "f375fe7f6b76fbff699941950d0a769976257797ec2489ece7c7392f2cb196dc"
+      },
+      {
+        "arquivo": "pesos.f16.03",
+        "bytes": 16777216,
+        "sha256": "c9817b8cfddfc60146346282fcfdf25ead1f1085e753d37edd9854bd0b77ae6d"
+      },
+      {
+        "arquivo": "pesos.f16.04",
+        "bytes": 16614400,
+        "sha256": "b57a6ca4b5f1d612f8fb76a36736482d3e8dc36ace1cac065bfaa3fa090febe5"
+      }
+    ]
+  },
+  "licenca": "MIT (Demucs, Meta Platforms)"
+}
