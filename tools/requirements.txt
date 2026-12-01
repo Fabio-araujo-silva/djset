@@ -1,0 +1,9 @@
+# Só pra exportar/verificar o modelo; o app em si não usa python.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.5.1
+torchaudio==2.5.1
+demucs==4.1.0
+onnx==1.17.0
+onnxruntime>=1.20
+numpy
+soundfile
