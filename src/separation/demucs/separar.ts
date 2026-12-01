@@ -90,6 +90,8 @@ export async function separarDemucs(
   const offsets = offsetsDosSegmentos(total, L, opts.overlap ?? 0.25);
   const acc = new Acumulador(cfg.fontes.length, cfg.canais, total, pesoTriangular(L));
   const mix = new Float32Array(cfg.canais * L);
+  // avisa já no começo, pra interface mostrar "0/N" em vez de parecer parada
+  opts.aoProgresso?.({ feitos: 0, total: offsets.length });
 
   for (let i = 0; i < offsets.length; i++) {
     opts.sinal?.throwIfAborted();

@@ -49,6 +49,7 @@ describe("separarDemucs", () => {
   it("avisa o progresso a cada segmento", async () => {
     const fn = vi.fn();
     await separarDemucs(musica(20000), cfg, nucleoEspelho, { aoProgresso: fn });
+    expect(fn).toHaveBeenNthCalledWith(1, { feitos: 0, total: 4 });
     expect(fn).toHaveBeenLastCalledWith({ feitos: 4, total: 4 });
   });
 
