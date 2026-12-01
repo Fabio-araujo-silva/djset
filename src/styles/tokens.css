@@ -1,0 +1,55 @@
+/*
+ * Paleta "32 bits": deck de DJ de 1998, chassi de plástico grafite,
+ * visor LCD âmbar e uma cor saturada por stem. Tudo em bisel duro
+ * (sombras sem blur), que é barato de pintar mesmo sem GPU.
+ */
+:root {
+  /* chassi */
+  --chassi-0: #16151b;
+  --chassi-1: #211f28;
+  --chassi-2: #2a2833;
+  --chassi-3: #363341;
+  --chassi-4: #4a4658;
+  --luz: #8a85a0;
+  --sombra: #0b0a0e;
+
+  /* texto serigrafado no plástico */
+  --serigrafia: #c9c4dc;
+  --serigrafia-fraca: #7d7891;
+
+  /* visor LCD âmbar */
+  --lcd-fundo: #1a1006;
+  --lcd-apagado: #3a2510;
+  --lcd: #ffa733;
+  --lcd-forte: #ffd28a;
+
+  /* stems */
+  --voz: #ff5fa2;
+  --bateria: #ffe14d;
+  --baixo: #4fd8ff;
+  --outros: #8cff5a;
+  --mix: #e8e4f4;
+
+  /* estados */
+  --perigo: #ff4d4d;
+  --ok: #5cff8a;
+  --led-off: #2b1717;
+
+  /* bisel: claro em cima/esquerda, escuro embaixo/direita */
+  --bisel-alto: inset 2px 2px 0 var(--luz), inset -2px -2px 0 var(--sombra);
+  --bisel-fundo: inset 2px 2px 0 var(--sombra), inset -2px -2px 0 var(--chassi-4);
+  --sombra-dura: 4px 4px 0 var(--sombra);
+
+  /* tipografia */
+  --fonte-rotulo: "Silkscreen", ui-monospace, monospace;
+  --fonte-lcd: "VT323", ui-monospace, monospace;
+
+  /* grade de 4px: tudo alinhado ao "pixel grande" */
+  --px: 4px;
+  --g1: calc(var(--px) * 1);
+  --g2: calc(var(--px) * 2);
+  --g3: calc(var(--px) * 3);
+  --g4: calc(var(--px) * 4);
+  --g6: calc(var(--px) * 6);
+  --g8: calc(var(--px) * 8);
+}
