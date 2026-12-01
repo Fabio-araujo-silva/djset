@@ -12,7 +12,7 @@ export function tempo(seg: number, decimos = true): string {
 /** Tempo restante em linguagem de gente: "~3 MIN", "~40 S". */
 export function restante(seg: number | null): string {
   if (seg === null || !Number.isFinite(seg)) return "CALCULANDO...";
-  if (seg < 60) return `~${Math.max(1, Math.round(seg / 5) * 5)} S`;
+  if (seg < 60) return `~${Math.max(5, Math.round(seg / 5) * 5)} S`;
   return `~${Math.round(seg / 60)} MIN`;
 }
 
