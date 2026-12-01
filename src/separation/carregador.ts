@@ -71,11 +71,23 @@ export async function baixarModelo(
   let tudoDoCache = true;
   const avisar = () => aoProgresso?.({ baixados, total, doCache: tudoDoCache });
 
-  const buffers: Uint8Array[] = [];
-  for (const a of arquivos) {
+  // Cada parte é baixada direto na sua posição do buffer final: sem cópia
+  // extra (são 84 MB a menos no pico de memória do worker).
+  const grafo = new Uint8Array(manifesto.grafo.bytes);
+  const pesos16 = new Uint8Array(manifesto.pesos.bytes);
+  const destinos: Uint8Array[] = [grafo];
+  let pos = 0;
+  for (const p of manifesto.pesos.partes) {
+    destinos.push(pesos16.subarray(pos, pos + p.bytes));
+    pos += p.bytes;
+  }
+  if (pos !== manifesto.pesos.bytes) throw new Error("manifesto inconsistente: partes não somam o total");
+
+  for (let i = 0; i < arquivos.length; i++) {
+    const a = arquivos[i];
+    const destino = destinos[i];
     sinal?.throwIfAborted();
     const chave = `${url(a.arquivo)}?sha=${a.sha256}`;
-    const destino = new Uint8Array(a.bytes);
     let resp = cache ? await cache.match(chave) : undefined;
     const veioDoCache = !!resp;
     if (!resp) {
@@ -97,16 +109,8 @@ export async function baixarModelo(
         /* sem espaço: segue sem cache */
       });
     }
-    buffers.push(destino);
   }
 
-  const [grafo, ...partes] = buffers;
-  const pesos16 = new Uint8Array(manifesto.pesos.bytes);
-  let pos = 0;
-  for (const p of partes) {
-    pesos16.set(p, pos);
-    pos += p.byteLength;
-  }
   return { manifesto, grafo, pesos16 };
 }
 
