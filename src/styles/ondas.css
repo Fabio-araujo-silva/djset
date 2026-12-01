@@ -92,3 +92,14 @@
 .ondas-loop[hidden] {
   display: none;
 }
+
+@media (max-width: 700px) {
+  .ondas {
+    grid-template-columns: 52px 1fr;
+  }
+  .ondas-rotulo {
+    font-size: 8px;
+    padding-left: 3px;
+    border-left-width: 4px;
+  }
+}

@@ -95,4 +95,8 @@
   .painel-inferior {
     grid-template-columns: 1fr;
   }
+  /* no celular segue a ordem de uso: separar, mixar, gravar */
+  .painel-inferior > .mesa {
+    order: 0;
+  }
 }
