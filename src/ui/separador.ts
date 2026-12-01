@@ -1,4 +1,5 @@
 import { estado } from "../estado/app";
+import { lerPreferencias, salvarPreferencias } from "../estado/preferencias";
 import type { Motor } from "../separation/protocolo";
 import { h } from "./dom";
 import { bytes } from "./formato";
@@ -22,7 +23,10 @@ export function criarSeparador(ev: EventosSeparador): HTMLElement {
         role: "radio",
         "aria-checked": "false",
         "data-motor": motor,
-        onclick: () => estado.set({ motor }),
+        onclick: () => {
+          estado.set({ motor });
+          salvarPreferencias({ motor });
+        },
       },
       h("span", { class: "luz" }),
       h("span", { class: "motor-texto" }, h("b", null, titulo), h("small", null, sub)),
@@ -37,6 +41,8 @@ export function criarSeparador(ev: EventosSeparador): HTMLElement {
     h("option", { value: "maxima" }, "MÁXIMA (50%, 2X MAIS LENTA)"),
     h("option", { value: "rapida" }, "ECONÔMICA (10%)"),
   ) as HTMLSelectElement;
+  qualidade.value = lerPreferencias().qualidade;
+  qualidade.addEventListener("change", () => salvarPreferencias({ qualidade: qualidade.value as Qualidade }));
 
   const nota = h("p", { class: "nota" });
   const botao = h("button", { class: "tecla primaria grande separar" }, "SEPARAR ▶▶");

@@ -1,5 +1,6 @@
 import type { Profundidade } from "../audio/wav";
 import { estado } from "../estado/app";
+import { lerPreferencias, salvarPreferencias } from "../estado/preferencias";
 import { h } from "./dom";
 
 export interface EventosTransporte {
@@ -29,6 +30,8 @@ export function criarTransporte(ev: EventosTransporte): HTMLElement {
     h("option", { value: "16" }, "WAV 16 BITS"),
     h("option", { value: "32" }, "WAV 32 FLOAT"),
   ) as HTMLSelectElement;
+  bits.value = String(lerPreferencias().bits);
+  bits.addEventListener("change", () => salvarPreferencias({ bits: Number(bits.value) as Profundidade }));
   const exp = (pacote: "todos" | "acapella" | "instrumental", rotulo: string, dica: string, classe = "tecla") =>
     h("button", { class: classe, title: dica, onclick: () => ev.aoExportar(pacote, Number(bits.value) as Profundidade) }, rotulo);
   const botoesExp = [

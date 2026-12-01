@@ -2,6 +2,7 @@ import type { ResultadoBpm } from "../audio/analise/bpm";
 import type { ResultadoTom } from "../audio/analise/tom";
 import type { CanalMesa } from "../audio/mixagem";
 import type { Motor } from "../separation/protocolo";
+import { lerPreferencias } from "./preferencias";
 import { criarStore } from "./store";
 
 export type StemId = "vocals" | "drums" | "bass" | "other";
@@ -74,7 +75,7 @@ export const estado = criarStore<EstadoApp>({
   arquivo: null,
   audio: null,
   stems: null,
-  motor: "ia",
+  motor: lerPreferencias().motor,
   modelo: { situacao: "parado", baixados: 0, total: 0, doCache: false, threads: 0 },
   progresso: null,
   bpm: null,
