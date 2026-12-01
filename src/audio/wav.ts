@@ -76,14 +76,14 @@ export function codificarWav(canais: Float32Array[], taxa: number, bits: Profund
     const dither = criarDither();
     for (let i = 0; i < n; i++) {
       for (let c = 0; c < nc; c++, p += 2) {
-        const q = Math.round(canais[c][i] * 32767 + dither());
+        const q = Math.round(canais[c][i] * 32768 + dither());
         v.setInt16(p, Math.max(-32768, Math.min(32767, q)), true);
       }
     }
   } else {
     for (let i = 0; i < n; i++) {
       for (let c = 0; c < nc; c++, p += 3) {
-        let q = Math.round(canais[c][i] * 8388607);
+        let q = Math.round(canais[c][i] * 8388608);
         q = Math.max(-8388608, Math.min(8388607, q));
         v.setUint8(p, q & 0xff);
         v.setUint8(p + 1, (q >> 8) & 0xff);
