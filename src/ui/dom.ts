@@ -18,7 +18,11 @@ export function h<K extends keyof HTMLElementTagNameMap>(
       if (k.startsWith("on") && typeof v === "function") {
         el.addEventListener(k.slice(2), v as EventListener);
       } else if (k === "style" && typeof v === "object") {
-        Object.assign(el.style, v);
+        for (const [prop, val] of Object.entries(v as Record<string, string>)) {
+          // variáveis CSS (--cor) só entram por setProperty
+          if (prop.startsWith("--")) el.style.setProperty(prop, val);
+          else (el.style as unknown as Record<string, string>)[prop] = val;
+        }
       } else if (k === "dataset" && typeof v === "object") {
         Object.assign(el.dataset, v);
       } else if (v === true) {
