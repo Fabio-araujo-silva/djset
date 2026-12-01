@@ -9,11 +9,14 @@ export function tempo(seg: number, decimos = true): string {
   return `${String(m).padStart(2, "0")}:${ss}`;
 }
 
-/** Tempo restante em linguagem de gente: "~3 MIN", "~40 S". */
+/** Tempo restante em linguagem de gente: "~3 MIN", "~40 S", "~2H10". */
 export function restante(seg: number | null): string {
   if (seg === null || !Number.isFinite(seg)) return "CALCULANDO...";
   if (seg < 60) return `~${Math.max(5, Math.round(seg / 5) * 5)} S`;
-  return `~${Math.round(seg / 60)} MIN`;
+  const min = Math.round(seg / 60);
+  if (min < 90) return `~${min} MIN`;
+  const h = Math.floor(min / 60);
+  return `~${h}H${String(min - h * 60).padStart(2, "0")}`;
 }
 
 /** 87_654_321 → "83,6 MB" */

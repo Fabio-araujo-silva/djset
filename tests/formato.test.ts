@@ -15,6 +15,8 @@ describe("formatos do visor", () => {
     expect(restante(42)).toBe("~40 S");
     expect(restante(2)).toBe("~5 S");
     expect(restante(200)).toBe("~3 MIN");
+    expect(restante(89 * 60)).toBe("~89 MIN");
+    expect(restante(130 * 60)).toBe("~2H10");
   });
 
   it("bytes", () => {
