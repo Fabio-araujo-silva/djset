@@ -1,0 +1,104 @@
+/* Janela modal com cara de sistema operacional de 32 bits. */
+.janela {
+  padding: 0;
+  border: 2px solid var(--sombra);
+  background: var(--chassi-2);
+  color: var(--serigrafia);
+  box-shadow: var(--bisel-alto), 6px 6px 0 var(--sombra);
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+}
+.janela::backdrop {
+  background: rgba(11, 10, 14, 0.7);
+}
+
+.janela-titulo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 4px 4px 10px;
+  background: var(--lcd);
+  color: var(--lcd-fundo);
+  font-family: var(--fonte-rotulo);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.janela-x {
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  border: 2px solid var(--sombra);
+  background: var(--chassi-3);
+  color: var(--serigrafia);
+  font-family: var(--fonte-rotulo);
+  font-size: 10px;
+  box-shadow: var(--bisel-alto);
+}
+
+.janela-corpo {
+  padding: var(--g3) var(--g4) var(--g4);
+  overflow: auto;
+}
+.janela-corpo p {
+  margin: 0 0 var(--g2);
+}
+.janela-corpo b {
+  font-family: var(--fonte-rotulo);
+  font-size: 11px;
+  color: var(--lcd);
+}
+
+.atalhos {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: var(--g2);
+}
+.atalhos caption {
+  text-align: left;
+  font-family: var(--fonte-rotulo);
+  font-size: 10px;
+  color: var(--serigrafia-fraca);
+  padding-bottom: var(--g1);
+}
+.atalhos th {
+  text-align: left;
+  width: 40%;
+  padding: 2px 0;
+  font-weight: 400;
+}
+.atalhos td {
+  color: var(--serigrafia-fraca);
+}
+
+kbd {
+  font-family: var(--fonte-rotulo);
+  font-size: 10px;
+  padding: 2px 6px 1px;
+  background: var(--chassi-3);
+  box-shadow: var(--bisel-alto);
+  border: 1px solid var(--sombra);
+}
+
+/* aviso flutuante (toast) */
+.aviso {
+  position: fixed;
+  left: 50%;
+  bottom: var(--g4);
+  transform: translateX(-50%);
+  background: var(--lcd-fundo);
+  color: var(--lcd);
+  border: 2px solid var(--lcd);
+  box-shadow: 4px 4px 0 var(--sombra);
+  padding: 6px 14px;
+  font-size: 20px;
+  z-index: 10;
+  max-width: calc(100vw - 32px);
+}
+.aviso[data-tipo="erro"] {
+  color: var(--perigo);
+  border-color: var(--perigo);
+}
+.aviso[hidden] {
+  display: none;
+}
