@@ -9,7 +9,18 @@ loop de 4 tempos encaixado no BPM e gravar tudo em WAV.
 Tudo roda **no seu computador**: o arquivo nunca sai do navegador, não tem
 servidor, não tem conta, e depois da primeira visita funciona offline.
 
-![djset com uma música separada](docs/img/separado.png)
+![djset com a música de demonstração separada por IA](docs/img/separado.png)
+
+<table>
+<tr>
+<td width="62%"><img src="docs/img/acapella.png" alt="Preset acapella: só a voz tocando, os outros stems apagados"></td>
+<td><img src="docs/img/celular.png" alt="djset no celular"></td>
+</tr>
+<tr>
+<td>Preset <b>acapella</b>: só a voz soa, o resto apaga na onda e na mesa.</td>
+<td>No celular, os painéis seguem a ordem de uso.</td>
+</tr>
+</table>
 
 ## O que tem
 
@@ -67,6 +78,12 @@ A IA processa a música em segmentos de 7,8 s. Numa CPU de notebook comum
 (i3 de 10ª geração, 4 threads) leva **cerca de 3,5x a duração da música**:
 uns 14 minutos para uma faixa de 4 minutos (medido no Chrome: 17 a 20 s por segmento de 7,8 s). Em CPUs mais fortes cai bem. A
 sobreposição "econômica" corta ~15% do tempo; o modo rápido leva segundos.
+
+### Pra testar sem música sua
+
+`tools/musica_demo.py` gera uma faixa de 124 BPM em Mi menor, livre de
+direitos, com uma voz sintetizada por formantes que o Demucs reconhece como
+voz. As capturas acima foram feitas com ela.
 
 ## Rodar
 
