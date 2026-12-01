@@ -59,6 +59,19 @@ describe("separarDemucs", () => {
     await expect(separarDemucs(musica(20000), cfg, nucleoEspelho, { sinal: ctrl.signal })).rejects.toThrow();
   });
 
+  it("cancela no meio, entre segmentos (evento de macrotarefa)", async () => {
+    const ctrl = new AbortController();
+    let chamadas = 0;
+    const lento: Nucleo = async (mix, mag) => {
+      chamadas++;
+      // o cancelamento chega como mensagem (macrotarefa) durante o 1º segmento
+      if (chamadas === 1) setTimeout(() => ctrl.abort(), 0);
+      return nucleoEspelho(mix, mag);
+    };
+    await expect(separarDemucs(musica(30000), cfg, lento, { sinal: ctrl.signal })).rejects.toThrow();
+    expect(chamadas).toBe(1);
+  });
+
   it("recusa mono", async () => {
     await expect(separarDemucs([new Float32Array(100)], cfg, nucleoEspelho)).rejects.toThrow(/canais/);
   });
