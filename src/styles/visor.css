@@ -85,6 +85,26 @@
   margin-right: 6px;
   opacity: 0.7;
 }
+.bpm-oitava {
+  position: relative;
+  z-index: 1; /* acima das scanlines, pra receber clique */
+  margin-left: 4px;
+  padding: 0 3px;
+  font-family: var(--fonte-rotulo);
+  font-size: 9px;
+  line-height: 14px;
+  color: var(--lcd);
+  background: transparent;
+  border: 1px solid var(--lcd-apagado);
+  vertical-align: 3px;
+}
+.bpm-oitava:hover {
+  border-color: var(--lcd);
+}
+.bpm-oitava[hidden] {
+  display: none;
+}
+
 .visor-dados .vazio {
   color: var(--lcd-apagado);
 }

@@ -17,12 +17,15 @@ export interface Visor {
   atualizarRelogio(segundos: number): void;
 }
 
-export function criarVisor(): Visor {
+export function criarVisor(aoCorrigirBpm?: (fator: number) => void): Visor {
   const nome = h("span", { class: "nome" }, "SEM DISCO");
   const relogio = numeroLcd("88:88.8");
   const total = h("span", { class: "total" }, "/ --:--.-");
   const bpm = h("span", { class: "vazio" }, "---.--");
   const tom = h("span", { class: "vazio" }, "-- ---");
+  // o detector às vezes erra a oitava do andamento (87 × 174): o DJ corrige
+  const metade = h("button", { class: "bpm-oitava", title: "Metade do BPM", "aria-label": "Metade do BPM", hidden: true, onclick: () => aoCorrigirBpm?.(0.5) }, "½");
+  const dobro = h("button", { class: "bpm-oitava", title: "Dobro do BPM", "aria-label": "Dobro do BPM", hidden: true, onclick: () => aoCorrigirBpm?.(2) }, "×2");
   const motor = h("span", null, "IA");
   const msg = h("span", { class: "msg", role: "status", "aria-live": "polite" });
   const eta = h("span", { class: "eta" });
@@ -37,7 +40,7 @@ export function criarVisor(): Visor {
     h(
       "div",
       { class: "visor-dados" },
-      h("span", null, h("b", null, "BPM"), bpm),
+      h("span", null, h("b", null, "BPM"), bpm, metade, dobro),
       h("span", null, h("b", null, "TOM"), tom),
       h("span", null, h("b", null, "MOTOR"), motor),
     ),
@@ -59,6 +62,7 @@ export function criarVisor(): Visor {
       bpm.textContent = s.bpm && s.bpm.bpm > 0 ? s.bpm.bpm.toFixed(2) : "---.--";
       bpm.className = s.bpm && s.bpm.bpm > 0 ? "" : "vazio";
       bpm.title = s.bpm ? `confiança ${(s.bpm.confianca * 100).toFixed(0)}%` : "";
+      metade.hidden = dobro.hidden = !(s.bpm && s.bpm.bpm > 0);
     }
     if (s.tom !== ant.tom) {
       tom.textContent = s.tom ? `${s.tom.camelot} ${s.tom.curto}` : "-- ---";

@@ -32,7 +32,14 @@ const respirar = () => new Promise<void>((r) => requestAnimationFrame(() => setT
 export function iniciarApp(raiz: HTMLElement) {
   const player = new Player();
   const ajuda = criarAjuda();
-  const visor = criarVisor();
+  const visor = criarVisor((fator) => {
+    const b = estado.get().bpm;
+    if (!b || b.bpm <= 0) return;
+    const nova = { ...b, bpm: Math.round(b.bpm * fator * 100) / 100 };
+    // na metade, a fase continua valendo; no dobro também (só entram batidas no meio)
+    estado.set({ bpm: nova });
+    ondas.definirBatida(nova);
+  });
   const ondas = new Ondas();
   let separacaoAtual: number | null = null;
   /** bytes do arquivo aberto, só pra calcular a chave do histórico */
