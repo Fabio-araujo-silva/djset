@@ -1,4 +1,4 @@
-import { estado } from "../estado/app";
+import { estado, type EstadoApp } from "../estado/app";
 import { h } from "./dom";
 import { restante, tempo } from "./formato";
 
@@ -52,7 +52,7 @@ export function criarVisor(aoCorrigirBpm?: (fator: number) => void): Visor {
   };
   atualizarRelogio(0);
 
-  estado.assinar((s, ant) => {
+  const renderizar = (s: EstadoApp, ant: Partial<EstadoApp>) => {
     if (s.arquivo !== ant.arquivo) {
       nome.textContent = s.arquivo ? s.arquivo.nome.toUpperCase() : "SEM DISCO";
       total.textContent = s.arquivo ? `/ ${tempo(s.arquivo.duracao)}` : "/ --:--.-";
@@ -84,7 +84,10 @@ export function criarVisor(aoCorrigirBpm?: (fator: number) => void): Visor {
       const acesos = p ? Math.round(p.fracao * SEGMENTOS) : 0;
       segs.forEach((seg, i) => seg.classList.toggle("aceso", i < acesos));
     }
-  });
+  };
+  estado.assinar(renderizar);
+  // primeiro desenho com tudo "diferente", pra o visor já nascer preenchido
+  renderizar(estado.get(), {});
 
   return { el, atualizarRelogio };
 }
