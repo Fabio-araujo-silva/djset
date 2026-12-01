@@ -1,0 +1,83 @@
+/* Teclas de borracha com bisel: afundam ao apertar. */
+.tecla {
+  font-family: var(--fonte-rotulo);
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--serigrafia);
+  background: var(--chassi-3);
+  border: 2px solid var(--sombra);
+  box-shadow: var(--bisel-alto);
+  padding: 6px 10px 5px;
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  user-select: none;
+}
+.tecla:hover:not(:disabled) {
+  background: var(--chassi-4);
+}
+.tecla:active:not(:disabled),
+.tecla[aria-pressed="true"] {
+  box-shadow: var(--bisel-fundo);
+  padding: 7px 9px 4px 11px; /* desloca o texto 1px pra "afundar" */
+}
+.tecla:disabled {
+  color: var(--serigrafia-fraca);
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+/* LED embutido na tecla (aceso quando aria-pressed) */
+.tecla .luz {
+  width: 6px;
+  height: 6px;
+  background: var(--led-off);
+  box-shadow: 0 0 0 1px var(--sombra);
+}
+.tecla[aria-pressed="true"] .luz {
+  background: var(--cor-luz, var(--lcd));
+}
+
+/* tecla de ação principal, âmbar */
+.tecla.primaria {
+  background: var(--lcd);
+  color: var(--lcd-fundo);
+  font-weight: 700;
+}
+.tecla.primaria:hover:not(:disabled) {
+  background: var(--lcd-forte);
+}
+.tecla.primaria:disabled {
+  background: var(--chassi-3);
+  color: var(--serigrafia-fraca);
+}
+
+.tecla.perigo {
+  color: var(--perigo);
+}
+
+.tecla.grande {
+  font-size: 14px;
+  min-height: 44px;
+  padding: 8px 14px 7px;
+}
+
+.tecla.redonda {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  font-size: 16px;
+}
+.tecla.redonda:active:not(:disabled),
+.tecla.redonda[aria-pressed="true"] {
+  padding: 1px 0 0 1px;
+}
+
+.grupo-teclas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--g1);
+}
