@@ -1,0 +1,77 @@
+/* O corpo do aparelho: uma placa de plástico grafite com parafusos. */
+.chassi {
+  position: relative;
+  max-width: 1280px;
+  margin: var(--g3) auto;
+  padding: var(--g4) var(--g4) var(--g3);
+  background: var(--chassi-2);
+  border: 2px solid var(--sombra);
+  box-shadow: var(--bisel-alto), var(--sombra-dura);
+  display: grid;
+  grid-template-rows: auto auto minmax(180px, 1fr) auto;
+  gap: var(--g3);
+}
+
+/* parafusos nos quatro cantos, desenhados em pixel */
+.chassi::before,
+.chassi::after,
+.parafusos::before,
+.parafusos::after {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background:
+    linear-gradient(var(--chassi-0), var(--chassi-0)) 3px 0 / 2px 8px no-repeat,
+    var(--chassi-4);
+  box-shadow: 0 0 0 2px var(--sombra);
+}
+.chassi::before { top: 6px; left: 6px; }
+.chassi::after { top: 6px; right: 6px; }
+.parafusos::before { bottom: 6px; left: 6px; }
+.parafusos::after { bottom: 6px; right: 6px; }
+
+/* rebaixo onde ficam os módulos (visor, ondas, painéis) */
+.rebaixo {
+  background: var(--chassi-1);
+  box-shadow: var(--bisel-fundo);
+  padding: var(--g2);
+}
+
+/* etiqueta serigrafada acima de cada módulo */
+.etiqueta {
+  font-family: var(--fonte-rotulo);
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: var(--serigrafia-fraca);
+  text-transform: uppercase;
+  margin: 0 0 var(--g1);
+}
+
+.painel-inferior {
+  display: grid;
+  grid-template-columns: 250px 1fr 290px;
+  gap: var(--g3);
+  align-items: stretch;
+}
+
+@media (max-width: 1100px) {
+  .painel-inferior {
+    grid-template-columns: 1fr 1fr;
+  }
+  .painel-inferior > .mesa {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+}
+
+@media (max-width: 700px) {
+  .chassi {
+    margin: 0;
+    padding: var(--g3) var(--g2);
+    border-width: 0;
+  }
+  .painel-inferior {
+    grid-template-columns: 1fr;
+  }
+}
