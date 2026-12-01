@@ -1,0 +1,67 @@
+.bandeja {
+  height: 100%;
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--g2);
+  border: 2px dashed var(--chassi-4);
+  cursor: pointer;
+  text-align: center;
+  padding: var(--g4);
+}
+.bandeja:hover,
+.arrastando .bandeja {
+  border-color: var(--lcd);
+  background: rgba(255, 167, 51, 0.05);
+}
+
+.bandeja p {
+  margin: 0;
+}
+.bandeja-titulo {
+  font-family: var(--fonte-rotulo);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--serigrafia);
+  letter-spacing: 2px;
+}
+.bandeja-dica {
+  color: var(--serigrafia-fraca);
+}
+.bandeja-privado {
+  font-size: 16px;
+  color: var(--ok);
+}
+
+/* um CD desenhado em blocos: anel externo, faixa e furo */
+.disco {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: conic-gradient(var(--chassi-4) 0 25%, var(--chassi-3) 0 50%, var(--chassi-4) 0 75%, var(--chassi-3) 0);
+  box-shadow: 0 0 0 2px var(--sombra), 4px 4px 0 var(--sombra);
+  display: grid;
+  place-items: center;
+}
+.disco i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--chassi-1);
+  box-shadow: 0 0 0 4px var(--serigrafia-fraca), 0 0 0 6px var(--sombra);
+}
+.bandeja:hover .disco,
+.arrastando .disco {
+  animation: girar 1.2s steps(8) infinite;
+}
+
+@keyframes girar {
+  to { transform: rotate(360deg); }
+}
+
+/* destaque da página inteira ao arrastar um arquivo por cima */
+.arrastando .chassi {
+  box-shadow: var(--bisel-alto), var(--sombra-dura), 0 0 0 4px var(--lcd);
+}
