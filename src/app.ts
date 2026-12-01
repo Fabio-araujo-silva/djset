@@ -16,7 +16,7 @@ import { avisar, elementoAviso } from "./ui/aviso";
 import { criarBandeja, ligarArrastar } from "./ui/bandeja";
 import { criarCabecalho } from "./ui/cabecalho";
 import { h, trocar } from "./ui/dom";
-import { semExtensao } from "./ui/formato";
+import { semExtensao, tempo } from "./ui/formato";
 import { Mesa } from "./ui/mesa";
 import { Ondas } from "./ui/ondas";
 import { criarSeparador, OVERLAP, type Qualidade } from "./ui/separador";
@@ -158,6 +158,23 @@ export function iniciarApp(raiz: HTMLElement) {
   }
 
   // ---------- separação ----------
+  /** Acima disso (s) vale avisar como acelerar. */
+  const LONGO_DEMAIS = 20 * 60;
+
+  /**
+   * Notebook na bateria costuma prender a CPU na frequência base (o i3 de
+   * 1,2 GHz roda a IA umas 3x mais devagar); o modo RÁPIDO resolve em segundos.
+   */
+  async function dicaDeDemora() {
+    type Bateria = { charging: boolean };
+    const nav = navigator as Navigator & { getBattery?: () => Promise<Bateria> };
+    const bateria = await nav.getBattery?.().catch(() => null);
+    const texto =
+      bateria && !bateria.charging
+        ? "NA BATERIA A CPU FICA LENTA: LIGUE NA TOMADA, FECHE OUTRAS ABAS OU USE O MODO RÁPIDO."
+        : "VAI DEMORAR: FECHE OUTRAS ABAS E PROGRAMAS PESADOS, OU USE O MODO RÁPIDO.";
+    avisar(texto, "info", 12000);
+  }
   async function separar(motor: Motor, qualidade: Qualidade) {
     const s = estado.get();
     if (!s.audio || s.fase === "separando") return;
@@ -200,14 +217,22 @@ export function iniciarApp(raiz: HTMLElement) {
       },
     );
 
+    let jaDeuDica = false;
     const tarefa = cliente.separar(s.audio.canais, s.audio.taxa, motor, {
       overlap,
-      aoProgresso: (p) =>
+      aoProgresso: (p) => {
+        if (!jaDeuDica && motor === "ia" && p.restante !== null && p.restante > LONGO_DEMAIS) {
+          jaDeuDica = true;
+          void dicaDeDemora();
+        }
         estado.set({
           mensagem:
-            motor === "ia" ? `SEPARANDO COM IA · SEGMENTO ${p.feitos}/${p.total}` : `SEPARANDO · ${Math.round(p.fracao * 100)}%`,
+            motor === "ia"
+              ? `SEPARANDO COM IA · SEGMENTO ${Math.min(p.feitos + 1, p.total)}/${p.total} · ${tempo(p.decorrido, false)}`
+              : `SEPARANDO · ${Math.round(p.fracao * 100)}%`,
           progresso: { fracao: p.fracao, restante: p.restante, rotulo: "separando" },
-        }),
+        });
+      },
     });
     separacaoAtual = tarefa.id;
     try {
