@@ -113,3 +113,20 @@ scanlines num gradiente estático, formas de onda num canvas em meia
 resolução ampliado com `image-rendering: pixelated` e redesenhado só quando
 muda dado, tamanho ou mute. A cada quadro, só o relógio (texto), a cabeça de
 leitura (transform) e os VUs (classes) mudam.
+
+## Experimento: quantização int8 (descartada)
+
+`tools/quantizar.py` testa a quantização dinâmica int8 do grafo. Medido no
+i3-1005G1 (4 threads), por segmento de 7,8 s:
+
+| variante | onnxruntime nativo | onnxruntime-web (wasm) | SDR do espectro vs fp32 |
+|---|---|---|---|
+| fp32 | 7,1 s | 22,3 s | — |
+| int8 só nas MatMul (transformer) | 5,4 s | 19,0 s | 31,7 dB |
+| int8 em MatMul + Conv | 73,5 s | — | 1,6 dB |
+
+No WebAssembly o ganho é de só 1,17x e a saída já diverge de forma
+mensurável; quantizar as convoluções é mais lento e destrói o espectro.
+Por isso o djset usa os pesos em fp32 (transportados em fp16, que não muda
+a saída de forma audível). Vale notar também a distância entre o runtime
+nativo e o wasm (~3x): é o preço de rodar no navegador sem GPU.
