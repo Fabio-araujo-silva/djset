@@ -1,0 +1,150 @@
+.mesa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--g2);
+}
+.mesa[data-desligada] .faixas {
+  opacity: 0.45;
+}
+
+.presets .tecla {
+  flex: 1;
+  padding-left: 4px;
+  padding-right: 4px;
+  font-size: 10px;
+}
+
+.faixas {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--g2);
+  flex: 1;
+}
+
+.faixa {
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  justify-items: center;
+  gap: var(--g1);
+  padding: var(--g1) var(--g1) var(--g2);
+  background: var(--chassi-2);
+  box-shadow: var(--bisel-alto);
+}
+
+.faixa-nome {
+  width: 100%;
+  text-align: center;
+  font-family: var(--fonte-rotulo);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--chassi-0);
+  background: var(--cor);
+  padding: 3px 0 2px;
+}
+.faixa[data-mudo] .faixa-nome {
+  background: var(--chassi-4);
+  color: var(--serigrafia-fraca);
+}
+
+.faixa-corpo {
+  display: flex;
+  gap: var(--g2);
+  align-items: stretch;
+  height: 100%;
+  min-height: 92px;
+}
+
+.db {
+  font-family: var(--fonte-lcd);
+  font-size: 18px;
+  line-height: 1;
+  color: var(--lcd);
+  background: var(--lcd-fundo);
+  padding: 1px 4px;
+  min-width: 5ch;
+  text-align: center;
+  box-shadow: var(--bisel-fundo);
+}
+
+.faixa-botoes {
+  display: flex;
+  gap: 2px;
+}
+.tecla.mini {
+  min-height: 22px;
+  min-width: 22px;
+  padding: 2px 4px 1px;
+  font-size: 10px;
+}
+.tecla.mini:active:not(:disabled),
+.tecla.mini[aria-pressed="true"] {
+  padding: 3px 3px 0 5px;
+}
+.faixa-botoes .tecla[aria-pressed="true"]:first-child {
+  background: var(--perigo);
+  color: var(--chassi-0);
+}
+.faixa-botoes .tecla[aria-pressed="true"]:nth-child(2) {
+  background: var(--lcd);
+  color: var(--chassi-0);
+}
+
+/* VU vertical de 12 segmentos */
+.vu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 6px;
+}
+.vu i {
+  flex: 1;
+  background: var(--chassi-0);
+}
+.vu i.aceso {
+  background: var(--cor);
+}
+.vu i.aceso[data-zona="alto"] {
+  background: var(--lcd);
+}
+.vu i.aceso[data-zona="pico"] {
+  background: var(--perigo);
+}
+
+/* fader vertical: trilho fundo + capa de pixel */
+.fader {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 22px;
+  height: 100%;
+  min-height: 92px;
+  margin: 0;
+  background: linear-gradient(var(--sombra), var(--sombra)) center / 4px 100% no-repeat;
+  cursor: ns-resize;
+}
+.fader::-webkit-slider-runnable-track {
+  width: 22px;
+  background: transparent;
+}
+.fader::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 12px;
+  background:
+    linear-gradient(var(--serigrafia), var(--serigrafia)) center / 100% 2px no-repeat,
+    var(--chassi-4);
+  border: 2px solid var(--sombra);
+  box-shadow: inset 1px 1px 0 var(--luz);
+}
+.fader::-moz-range-thumb {
+  width: 18px;
+  height: 8px;
+  border-radius: 0;
+  background: var(--chassi-4);
+  border: 2px solid var(--sombra);
+}
+.fader:disabled {
+  cursor: not-allowed;
+}
