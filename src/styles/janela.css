@@ -49,6 +49,13 @@
   color: var(--lcd);
 }
 
+.armazenamento {
+  margin: var(--g2) 0;
+  padding: var(--g2);
+  background: var(--chassi-1);
+  box-shadow: var(--bisel-fundo);
+}
+
 .atalhos {
   width: 100%;
   border-collapse: collapse;

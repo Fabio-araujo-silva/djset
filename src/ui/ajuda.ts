@@ -1,4 +1,8 @@
+import { limparHistorico } from "../estado/historico";
+import { apagarModeloDoCache } from "../separation/carregador";
+import { avisar } from "./aviso";
 import { h } from "./dom";
+import { bytes } from "./formato";
 
 /** Janela de ajuda no estilo dos sistemas de 32 bits: barra de título e botão X. */
 export const ATALHOS: [string, string][] = [
@@ -44,6 +48,7 @@ export function criarAjuda(): { el: HTMLDialogElement; abrir: () => void } {
         "algoritmos clássicos (HPSS + canal central). Sai em segundos, mas vaza mais um stem no outro. Bom pra pré-escuta.",
       ),
       h("p", null, "Clique na onda pra ir ao ponto; arraste pra criar um loop; duplo clique desfaz."),
+      armazenamento(),
       h(
         "table",
         { class: "atalhos" },
@@ -52,9 +57,44 @@ export function criarAjuda(): { el: HTMLDialogElement; abrir: () => void } {
       ),
     ),
   ) as HTMLDialogElement;
+  el.addEventListener("toggle", () => {
+    if (el.open) void atualizarUso();
+  });
   // clique fora da janela fecha
   el.addEventListener("click", (ev) => {
     if (ev.target === el) el.close();
   });
   return { el, abrir: () => el.showModal() };
+}
+
+/** Uso de disco do djset e botões pra liberar espaço. */
+const uso = h("span", null, "...");
+async function atualizarUso() {
+  try {
+    const e = await navigator.storage?.estimate?.();
+    uso.textContent = e?.usage !== undefined ? bytes(e.usage) : "desconhecido";
+  } catch {
+    uso.textContent = "desconhecido";
+  }
+}
+
+function armazenamento(): HTMLElement {
+  const apagarModelo = h("button", { class: "tecla" }, "APAGAR MODELO");
+  const apagarHistorico = h("button", { class: "tecla" }, "APAGAR HISTÓRICO");
+  apagarModelo.addEventListener("click", async () => {
+    await apagarModeloDoCache();
+    avisar("MODELO APAGADO. BAIXA DE NOVO NA PRÓXIMA SEPARAÇÃO POR IA.");
+    void atualizarUso();
+  });
+  apagarHistorico.addEventListener("click", async () => {
+    await limparHistorico();
+    avisar("HISTÓRICO APAGADO.");
+    void atualizarUso();
+  });
+  return h(
+    "div",
+    { class: "armazenamento" },
+    h("p", null, h("b", null, "ESPAÇO: "), "o djset ocupa ", uso, " neste navegador (modelo + últimas 4 separações)."),
+    h("div", { class: "grupo-teclas" }, apagarModelo, apagarHistorico),
+  );
 }
