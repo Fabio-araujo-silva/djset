@@ -6,7 +6,8 @@ import { mediaMovel, monoReduzido } from "./comum";
  *
  *  1. mono a ~11 kHz;
  *  2. envelope de ataques por fluxo espectral com compressão logarítmica
- *     (só aumentos de energia contam), menos a média local;
+ *     (só aumentos de energia contam), em 4 bandas normalizadas, pra o
+ *     bumbo pesar tanto quanto a caixa;
  *  3. autocorrelação do envelope, ponderada por um prior log-normal
  *     centrado em 128 BPM (o miolo da música de pista), escolhe o período;
  *  4. refino fino: um pente que soma a autocorrelação em 1..16 períodos
@@ -26,34 +27,62 @@ const FATOR = 4;
 const NFFT = 1024;
 const HOP = 128;
 
+/** Limites das bandas (Hz) do fluxo: grave, médio-grave, médio, agudo. */
+const BANDAS = [0, 150, 400, 1500, 6000];
+
+/**
+ * Envelope de ataques por bandas: o fluxo de cada banda é calculado à
+ * parte, tem a média local removida e é dividido pelo próprio desvio
+ * antes de somar. Sem isso a caixa (ruído de banda larga, que mexe em
+ * todos os bins) afoga o bumbo (poucos bins graves), e uma música com
+ * caixa no 2 e no 4 parece ter metade do andamento.
+ */
 export function envelopeDeAtaques(canais: Float32Array[], taxa: number) {
   const x = monoReduzido(canais, FATOR);
   const z = stft(x, NFFT, HOP);
   const { bins, frames } = z;
-  const env = new Float32Array(frames);
-  // Envelope linear à parte: o log adianta o pico do ataque (amplifica o
-  // começo do som), o que atrapalha a fase, mas ajuda a achar o período.
+  const sr = taxa / FATOR;
+  const nb = BANDAS.length - 1;
+  const bandaDoBin = new Int8Array(bins).fill(-1);
+  for (let k = 1; k < bins; k++) {
+    const f = (k * sr) / NFFT;
+    for (let b = 0; b < nb; b++) if (f >= BANDAS[b] && f < BANDAS[b + 1]) bandaDoBin[k] = b;
+  }
+
+  const porBanda = Array.from({ length: nb }, () => new Float32Array(frames));
+  // Fluxo linear (sem log, sem bandas) à parte: o log adianta o pico do
+  // ataque, o que atrapalha a fase, mas ajuda a achar o período.
   const linear = new Float32Array(frames);
   const ant = new Float32Array(bins);
   const antLin = new Float32Array(bins);
   for (let t = 0; t < frames; t++) {
-    let fluxo = 0;
     let fluxoLin = 0;
     for (let k = 1; k < bins; k++) {
       const a = Math.hypot(z.re[k * frames + t], z.im[k * frames + t]);
       const m = Math.log1p(100 * a);
+      const b = bandaDoBin[k];
       if (t > 0) {
-        fluxo += Math.max(0, m - ant[k]);
+        if (b >= 0) porBanda[b][t] += Math.max(0, m - ant[k]);
         fluxoLin += Math.max(0, a - antLin[k]);
       }
       ant[k] = m;
       antLin[k] = a;
     }
-    env[t] = fluxo;
     linear[t] = fluxoLin;
   }
-  const local = mediaMovel(env, 8);
-  for (let t = 0; t < frames; t++) env[t] = Math.max(0, env[t] - local[t]);
+
+  const env = new Float32Array(frames);
+  for (const banda of porBanda) {
+    const local = mediaMovel(banda, 8);
+    let quad = 0;
+    for (let t = 0; t < frames; t++) {
+      banda[t] = Math.max(0, banda[t] - local[t]);
+      quad += banda[t] * banda[t];
+    }
+    const desvio = Math.sqrt(quad / Math.max(1, frames));
+    if (desvio < 1e-9) continue; // banda muda: não soma ruído
+    for (let t = 0; t < frames; t++) env[t] += banda[t] / desvio;
+  }
   const fps = taxa / FATOR / HOP;
   return { env, linear, fps };
 }
