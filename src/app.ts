@@ -7,6 +7,7 @@ import { aplicarPreset, ganhosEfetivos, type CanalMesa, type Preset } from "./au
 import { Player } from "./audio/player";
 import type { Profundidade } from "./audio/wav";
 import { estado, mesaInicial, STEMS } from "./estado/app";
+import { buscarNoHistorico, chaveDoArquivo, salvarNoHistorico } from "./estado/historico";
 import { modeloEmCache } from "./separation/carregador";
 import { ClienteSeparacao } from "./separation/cliente";
 import type { Motor } from "./separation/protocolo";
@@ -34,6 +35,8 @@ export function iniciarApp(raiz: HTMLElement) {
   const visor = criarVisor();
   const ondas = new Ondas();
   let separacaoAtual: number | null = null;
+  /** bytes do arquivo aberto, só pra calcular a chave do histórico */
+  let bytesArquivo: ArrayBuffer | null = null;
 
   const cliente = new ClienteSeparacao({
     aoBaixar: (baixados, total, doCache) =>
@@ -120,6 +123,7 @@ export function iniciarApp(raiz: HTMLElement) {
     try {
       const dados = await lerArquivo(f);
       const audio = await decodificarArquivo(dados, TAXA);
+      bytesArquivo = dados;
       estado.set({
         arquivo: { nome: f.name, duracao: audio.duracao, taxaOriginal: audio.original.taxa, canaisOriginal: audio.original.canais },
         audio: { canais: audio.canais, taxa: TAXA },
@@ -150,6 +154,18 @@ export function iniciarApp(raiz: HTMLElement) {
   async function separar(motor: Motor, qualidade: Qualidade) {
     const s = estado.get();
     if (!s.audio || s.fase === "separando") return;
+
+    const overlap = OVERLAP[qualidade];
+    const chave = bytesArquivo ? await chaveDoArquivo(bytesArquivo, motor, overlap) : null;
+    if (chave) {
+      const salvo = await buscarNoHistorico(chave);
+      if (salvo) {
+        receberStems(salvo.fontes, salvo.saidas, salvo.motor, salvo.segundos);
+        estado.set({ mensagem: "JÁ TINHA SEPARADO ESSA. CARREGADA DO HISTÓRICO." });
+        return;
+      }
+    }
+
     if (motor === "ia" && s.modelo.situacao !== "pronto") {
       cliente.preparar(BASE_MODELO);
       if (s.modelo.situacao === "parado" || s.modelo.situacao === "erro") {
@@ -178,7 +194,7 @@ export function iniciarApp(raiz: HTMLElement) {
     );
 
     const tarefa = cliente.separar(s.audio.canais, s.audio.taxa, motor, {
-      overlap: OVERLAP[qualidade],
+      overlap,
       aoProgresso: (p) =>
         estado.set({
           mensagem:
@@ -190,6 +206,18 @@ export function iniciarApp(raiz: HTMLElement) {
     try {
       const r = await tarefa.resultado;
       receberStems(r.fontes, r.saidas, motor, r.segundos);
+      if (chave && estado.get().arquivo) {
+        void salvarNoHistorico({
+          chave,
+          nome: estado.get().arquivo!.nome,
+          motor,
+          fontes: r.fontes,
+          taxa: TAXA,
+          amostras: r.saidas[0][0].length,
+          segundos: r.segundos,
+          saidas: r.saidas,
+        });
+      }
     } catch (e) {
       const cancelado = e instanceof DOMException && e.name === "AbortError";
       const msg = e instanceof Error ? e.message : String(e);
