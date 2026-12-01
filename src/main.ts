@@ -14,6 +14,7 @@ import "./styles/janela.css";
 import { iniciarApp } from "./app";
 import { estado } from "./estado/app";
 import { ligarAtalhos } from "./ui/atalhos";
+import { ligarSessaoMidia } from "./ui/sessao-midia";
 
 const raiz = document.querySelector<HTMLDivElement>("#app");
 if (!raiz) throw new Error("faltou o #app no index.html");
@@ -47,4 +48,11 @@ ligarAtalhos({
   loop: app.definirLoopEmBatidas,
   abrir: abrirSeletor,
   ajuda: app.ajuda.abrir,
+});
+
+ligarSessaoMidia({
+  tocar: () => !app.player.tocando && app.alternarPlay(),
+  pausar: () => app.player.tocando && app.alternarPlay(),
+  inicio: () => app.player.buscar(0),
+  buscar: (t) => app.player.buscar(t),
 });
