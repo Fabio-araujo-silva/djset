@@ -19,6 +19,8 @@ export class Player {
   readonly analisador: AnalyserNode;
   private buffers = new Map<string, AudioBuffer>();
   private ganhos = new Map<string, GainNode>();
+  private medidores = new Map<string, AnalyserNode>();
+  private amostrasMedidor = new Float32Array(512);
   private fontes: AudioBufferSourceNode[] = [];
   private mesa: Record<string, CanalMesa> = {};
   private inicioNoRelogio = 0;
@@ -46,8 +48,10 @@ export class Player {
     const tocava = this._tocando;
     this.pararFontes();
     for (const g of this.ganhos.values()) g.disconnect();
+    for (const m of this.medidores.values()) m.disconnect();
     this.buffers.clear();
     this.ganhos.clear();
+    this.medidores.clear();
 
     for (const p of pistas) {
       const buf = this.ctx.createBuffer(p.canais.length, p.canais[0].length, taxa);
@@ -56,6 +60,11 @@ export class Player {
       const g = this.ctx.createGain();
       g.connect(this.mestre);
       this.ganhos.set(p.id, g);
+      // medidor depois do ganho: o VU mostra o que realmente sai
+      const m = this.ctx.createAnalyser();
+      m.fftSize = 512;
+      g.connect(m);
+      this.medidores.set(p.id, m);
       this.mesa[p.id] ??= { volume: 0.8, mudo: false, solo: false };
     }
     for (const id of Object.keys(this.mesa)) if (!this.buffers.has(id)) delete this.mesa[id];
@@ -143,6 +152,22 @@ export class Player {
   definirMesa(mesa: Record<string, CanalMesa>) {
     this.mesa = { ...this.mesa, ...mesa };
     this.aplicarGanhos(false);
+  }
+
+  /** Pico atual (linear) de cada pista, pós-fader, pro VU. */
+  niveis(): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const [id, m] of this.medidores) {
+      if (!this._tocando) {
+        out[id] = 0;
+        continue;
+      }
+      m.getFloatTimeDomainData(this.amostrasMedidor);
+      let pico = 0;
+      for (const v of this.amostrasMedidor) pico = Math.max(pico, Math.abs(v));
+      out[id] = pico;
+    }
+    return out;
   }
 
   definirVolumeMestre(g: number) {
