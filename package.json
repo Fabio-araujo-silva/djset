@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "build:pages": "DJSET_BASE=/djset/ npm run build"
+    "build:pages": "tsc --noEmit && vite build --base /djset/"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

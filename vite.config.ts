@@ -9,8 +9,6 @@ const isolamento = {
 };
 
 export default defineConfig({
-  // GitHub Pages serve em /djset/; o resto (Vercel, local) em /
-  base: process.env.DJSET_BASE ?? "/",
   // versão do build: o service worker usa pra separar caches de deploys
   define: { __VERSAO__: JSON.stringify(Date.now().toString(36)) },
   server: { port: 5190, headers: isolamento },
