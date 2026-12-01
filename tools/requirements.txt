@@ -7,3 +7,4 @@ onnx==1.17.0
 onnxruntime>=1.20
 numpy
 soundfile
+ml_dtypes  # só pro tools/quantizar.py
