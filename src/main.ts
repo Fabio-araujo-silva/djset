@@ -12,6 +12,7 @@ import "./styles/separador.css";
 import "./styles/transporte.css";
 import "./styles/janela.css";
 import { iniciarApp } from "./app";
+import { registrarServiceWorker } from "./registrar-sw";
 import { estado } from "./estado/app";
 import { ligarAtalhos } from "./ui/atalhos";
 import { ligarSessaoMidia } from "./ui/sessao-midia";
@@ -20,6 +21,7 @@ const raiz = document.querySelector<HTMLDivElement>("#app");
 if (!raiz) throw new Error("faltou o #app no index.html");
 
 const app = iniciarApp(raiz);
+registrarServiceWorker();
 
 function abrirSeletor() {
   const entrada = document.createElement("input");

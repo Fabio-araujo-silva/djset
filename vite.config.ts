@@ -9,6 +9,8 @@ const isolamento = {
 };
 
 export default defineConfig({
+  // versão do build: o service worker usa pra separar caches de deploys
+  define: { __VERSAO__: JSON.stringify(Date.now().toString(36)) },
   server: { port: 5190, headers: isolamento },
   preview: { port: 5191, headers: isolamento },
   worker: { format: "es" },
