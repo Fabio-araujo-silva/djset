@@ -5,3 +5,4 @@
 *.png binary
 *.wav binary
 *.mp3 binary
+public/models/**/pesos.* binary
