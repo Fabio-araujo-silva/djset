@@ -22,3 +22,6 @@ Thumbs.db
 .idea/
 *.log
 .vercel
+
+# tokens locais da Vercel (vercel link cria .env.local)
+.env*
