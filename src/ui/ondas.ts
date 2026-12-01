@@ -68,10 +68,10 @@ export class Ondas {
     new ResizeObserver(() => this.redimensionar()).observe(area);
   }
 
-  definirPistas(pistas: PistaOnda[]) {
+  definirPistas(pistas: PistaOnda[], taxa: number) {
     this.pistas = pistas;
     this.picos.clear();
-    this.duracao = pistas[0] ? pistas[0].canais[0].length / 44100 : 0;
+    this.duracao = pistas[0] ? pistas[0].canais[0].length / taxa : 0;
     this.el.setAttribute("aria-valuemax", String(Math.round(this.duracao)));
     this.rotulos.replaceChildren(
       ...pistas.map((p) =>
