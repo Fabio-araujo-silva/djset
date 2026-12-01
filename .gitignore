@@ -1,0 +1,24 @@
+# dependências
+node_modules/
+
+# build
+dist/
+*.tsbuildinfo
+
+# ambiente python das ferramentas de export
+tools/.venv/
+tools/out/
+__pycache__/
+*.pyc
+
+# pesos originais do pytorch (os do navegador ficam em public/models)
+*.th
+*.pt
+
+# sistema / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+.vercel
