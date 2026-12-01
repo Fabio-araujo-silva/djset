@@ -65,7 +65,7 @@ export function criarSeparador(ev: EventosSeparador): HTMLElement {
     }
     qualidade.disabled = s.motor !== "ia" || s.fase === "separando";
     const separando = s.fase === "separando";
-    botao.textContent = separando ? "CANCELAR ■" : s.fase === "separado" ? "SEPARAR DE NOVO ▶▶" : "SEPARAR ▶▶";
+    botao.textContent = separando ? "CANCELAR ■" : s.fase === "separado" ? "REFAZER ▶▶" : "SEPARAR ▶▶";
     botao.classList.toggle("perigo", separando);
     botao.classList.toggle("primaria", !separando);
     botao.disabled = !separando && (s.fase === "vazio" || s.fase === "lendo");
