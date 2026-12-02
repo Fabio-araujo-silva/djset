@@ -39,7 +39,25 @@ export function criarAjuda(): { el: HTMLDialogElement; abrir: () => void } {
         "p",
         null,
         h("b", null, "IA: "),
-        "Demucs v4 (Meta), o mesmo modelo de ferramentas profissionais. Na 1ª vez baixa ~90 MB e depois funciona offline. Leva alguns minutos numa CPU comum.",
+        "Demucs v4 (Meta), o mesmo modelo de ferramentas profissionais. Na 1ª vez baixa ~90 MB e depois funciona offline. Numa CPU comum leva uns 4 minutos por minuto de música.",
+      ),
+      h(
+        "p",
+        null,
+        h("b", null, "LEVE: "),
+        "Spleeter (Deezer), uma IA menor: ~9x mais rápida que o Demucs (uma música de 4 min sai em 1 a 2 min) e separa um pouco pior, com mais vazamento na voz. Também baixa uma vez (~80 MB).",
+      ),
+      h(
+        "p",
+        null,
+        h("b", null, "SÓ O LOOP: "),
+        "marque um loop na onda (arraste, ou use LOOP) e ligue essa tecla: a separação roda só naquele trecho e o tempo cai na mesma proporção. Ótimo pra tirar a acapella do refrão.",
+      ),
+      h(
+        "p",
+        null,
+        h("b", null, "SOBREPOSIÇÃO: "),
+        "a IA corta a música em pedaços de ~8 s e emenda. Com mais sobreposição os pedaços se cobrem mais e a emenda fica mais limpa, mas demora mais. PADRÃO é o equilíbrio.",
       ),
       h(
         "p",

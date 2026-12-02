@@ -71,7 +71,7 @@ export function criarVisor(aoCorrigirBpm?: (fator: number) => void): Visor {
     }
     if (s.motor !== ant.motor || s.stems !== ant.stems) {
       const m = s.stems?.motor ?? s.motor;
-      motor.textContent = m === "ia" ? "IA DEMUCS V4" : "RÁPIDO";
+      motor.textContent = m === "ia" ? "IA DEMUCS V4" : m === "leve" ? "LEVE SPLEETER" : "RÁPIDO";
     }
     if (s.mensagem !== ant.mensagem || s.erro !== ant.erro) {
       msg.textContent = s.erro ?? s.mensagem;
