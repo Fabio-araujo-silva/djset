@@ -1,0 +1,53 @@
+{
+  "nome": "spleeter-4stems-16khz",
+  "fontes": [
+    "vocals",
+    "drums",
+    "bass",
+    "other"
+  ],
+  "taxa": 44100,
+  "canais": 2,
+  "nfft": 4096,
+  "hop": 1024,
+  "frames": 512,
+  "bins": 1536,
+  "grafo": {
+    "arquivo": "modelo.onnx",
+    "bytes": 252399,
+    "sha256": "a29b46bc69f85ad9cd23b7184f69aedb74b24b518607be795493397fe89db030"
+  },
+  "pesos": {
+    "nome": "pesos.f16",
+    "formato": "float16",
+    "bytes": 78540800,
+    "partes": [
+      {
+        "arquivo": "pesos.f16.00",
+        "bytes": 16777216,
+        "sha256": "450c08005856735be10cc3a666880cbe035d62dcc54a2335af12dcf856c4e447"
+      },
+      {
+        "arquivo": "pesos.f16.01",
+        "bytes": 16777216,
+        "sha256": "43e1431697b202fa6b3af5dc274db70015ee299692243ea8d1e2d7c5a76c7086"
+      },
+      {
+        "arquivo": "pesos.f16.02",
+        "bytes": 16777216,
+        "sha256": "74793fede15135de92411195858b3274b6afe2a0c449a704034cf4bb77027f9c"
+      },
+      {
+        "arquivo": "pesos.f16.03",
+        "bytes": 16777216,
+        "sha256": "d9da1b92f7fcd64d33f5172a1ebc71089284209cd336f5eb5a36f7de4bddfdaf"
+      },
+      {
+        "arquivo": "pesos.f16.04",
+        "bytes": 11431936,
+        "sha256": "acef338745cbd19aea32f780c199494b78ef83d7d730c12a764d099ff37a1df1"
+      }
+    ]
+  },
+  "licenca": "MIT (Spleeter, Deezer)"
+}
