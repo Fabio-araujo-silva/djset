@@ -1,4 +1,4 @@
-import type { Manifesto } from "./demucs/sessao";
+import type { ManifestoBase } from "./demucs/sessao";
 
 /**
  * Baixa o modelo (manifesto, grafo e partes dos pesos) com progresso por
@@ -14,8 +14,8 @@ export interface ProgressoDownload {
   doCache: boolean;
 }
 
-export interface ModeloBaixado {
-  manifesto: Manifesto;
+export interface ModeloBaixado<M extends ManifestoBase = ManifestoBase> {
+  manifesto: M;
   grafo: Uint8Array;
   pesos16: Uint8Array;
 }
@@ -54,15 +54,15 @@ async function lerComProgresso(resp: Response, destino: Uint8Array, aoLer: (n: n
   return pos;
 }
 
-export async function baixarModelo(
+export async function baixarModelo<M extends ManifestoBase>(
   base: string,
   aoProgresso?: (p: ProgressoDownload) => void,
   sinal?: AbortSignal,
-): Promise<ModeloBaixado> {
+): Promise<ModeloBaixado<M>> {
   const url = (arquivo: string) => new URL(arquivo, base).toString();
   const respManifesto = await fetch(url("manifesto.json"), { cache: "no-cache", signal: sinal });
   if (!respManifesto.ok) throw new Error(`não achei o modelo em ${base} (HTTP ${respManifesto.status})`);
-  const manifesto = (await respManifesto.json()) as Manifesto;
+  const manifesto = (await respManifesto.json()) as M;
 
   const arquivos = [manifesto.grafo, ...manifesto.pesos.partes];
   const total = arquivos.reduce((s, a) => s + a.bytes, 0);
@@ -119,7 +119,7 @@ export async function modeloEmCache(base: string): Promise<boolean> {
   const cache = await abrirCache();
   if (!cache) return false;
   try {
-    const m = (await (await fetch(new URL("manifesto.json", base), { cache: "no-cache" })).json()) as Manifesto;
+    const m = (await (await fetch(new URL("manifesto.json", base), { cache: "no-cache" })).json()) as ManifestoBase;
     for (const a of [m.grafo, ...m.pesos.partes]) {
       if (!(await cache.match(`${new URL(a.arquivo, base)}?sha=${a.sha256}`))) return false;
     }

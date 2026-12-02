@@ -4,8 +4,12 @@ import type { ConfigModelo, Nucleo } from "./separar";
 
 type Ort = typeof OrtTipos;
 
-export interface Manifesto extends ConfigModelo {
+/** O que todo modelo publicado em public/models tem no manifesto. */
+export interface ManifestoBase {
   nome: string;
+  fontes: string[];
+  taxa: number;
+  canais: number;
   nfft: number;
   hop: number;
   grafo: { arquivo: string; bytes: number; sha256: string };
@@ -17,6 +21,9 @@ export interface Manifesto extends ConfigModelo {
   };
   licenca: string;
 }
+
+/** Manifesto do Demucs (motor IA). */
+export interface Manifesto extends ManifestoBase, ConfigModelo {}
 
 export interface OpcoesSessao {
   /** "wasm" (CPU, funciona em tudo) ou "webgpu" (experimental). */
@@ -30,7 +37,7 @@ export interface OpcoesSessao {
  */
 export async function abrirSessao(
   ort: Ort,
-  manifesto: Manifesto,
+  manifesto: ManifestoBase,
   grafo: Uint8Array,
   pesos16: Uint8Array,
   opts: OpcoesSessao = {},
