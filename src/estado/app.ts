@@ -1,7 +1,7 @@
 import type { ResultadoBpm } from "../audio/analise/bpm";
 import type { ResultadoTom } from "../audio/analise/tom";
 import type { CanalMesa } from "../audio/mixagem";
-import type { Motor } from "../separation/protocolo";
+import type { Motor, MotorModelo } from "../separation/protocolo";
 import { lerPreferencias } from "./preferencias";
 import { criarStore } from "./store";
 
@@ -38,6 +38,8 @@ export interface Stems {
   saidas: Float32Array[][];
   motor: Motor;
   segundos: number;
+  /** quando só um trecho foi separado: início e fim em segundos */
+  trecho: { ini: number; fim: number } | null;
 }
 
 export interface EstadoModelo {
@@ -54,7 +56,10 @@ export interface EstadoApp {
   audio: { canais: Float32Array[]; taxa: number } | null;
   stems: Stems | null;
   motor: Motor;
-  modelo: EstadoModelo;
+  /** um modelo por motor que baixa rede (o RÁPIDO não baixa nada) */
+  modelos: Record<MotorModelo, EstadoModelo>;
+  /** separar só o trecho do loop em vez da música toda */
+  soTrecho: boolean;
   progresso: { fracao: number; restante: number | null; rotulo: string } | null;
   bpm: ResultadoBpm | null;
   tom: ResultadoTom | null;
@@ -64,6 +69,15 @@ export interface EstadoApp {
   /** linha de status do visor */
   mensagem: string;
   erro: string | null;
+}
+
+function modeloParado(): EstadoModelo {
+  return { situacao: "parado", baixados: 0, total: 0, doCache: false, threads: 0 };
+}
+
+/** O estado do modelo do motor escolhido (null no RÁPIDO). */
+export function modeloDoMotor(s: Pick<EstadoApp, "motor" | "modelos">): EstadoModelo | null {
+  return s.motor === "rapido" ? null : s.modelos[s.motor];
 }
 
 export function mesaInicial(): Record<string, CanalMesa> {
@@ -76,7 +90,8 @@ export const estado = criarStore<EstadoApp>({
   audio: null,
   stems: null,
   motor: lerPreferencias().motor,
-  modelo: { situacao: "parado", baixados: 0, total: 0, doCache: false, threads: 0 },
+  modelos: { ia: modeloParado(), leve: modeloParado() },
+  soTrecho: false,
   progresso: null,
   bpm: null,
   tom: null,

@@ -48,10 +48,17 @@ function pedir<T>(req: IDBRequest<T>): Promise<T> {
   });
 }
 
-export async function chaveDoArquivo(dados: ArrayBuffer, motor: Motor, overlap: number): Promise<string> {
+export async function chaveDoArquivo(
+  dados: ArrayBuffer,
+  motor: Motor,
+  overlap: number,
+  trecho: { ini: number; fim: number } | null = null,
+): Promise<string> {
   const h = await crypto.subtle.digest("SHA-256", dados);
   const hex = Array.from(new Uint8Array(h), (b) => b.toString(16).padStart(2, "0")).join("");
-  return `${hex}:${motor}:${motor === "ia" ? overlap : 0}`;
+  const base = `${hex}:${motor}:${motor === "ia" ? overlap : 0}`;
+  // trecho em milissegundos: o mesmo loop marcado de novo acha a separação
+  return trecho ? `${base}:${Math.round(trecho.ini * 1000)}-${Math.round(trecho.fim * 1000)}` : base;
 }
 
 export async function salvarNoHistorico(r: Omit<RegistroHistorico, "dados" | "quando"> & { saidas: Float32Array[][] }) {
