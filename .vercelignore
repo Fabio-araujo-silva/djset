@@ -5,3 +5,4 @@ dist
 tools/.venv
 tools/out
 **/__pycache__
+tools/.venv-spleeter

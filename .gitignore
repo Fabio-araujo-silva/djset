@@ -25,3 +25,4 @@ Thumbs.db
 
 # tokens locais da Vercel (vercel link cria .env.local)
 .env*
+tools/.venv-spleeter/
