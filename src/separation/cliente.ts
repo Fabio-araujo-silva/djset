@@ -1,5 +1,5 @@
 import { EstimadorEta, type LeituraEta } from "./eta";
-import type { Motor, PedidoWorker, RespostaWorker } from "./protocolo";
+import type { Motor, MotorModelo, PedidoWorker, RespostaWorker } from "./protocolo";
 
 /**
  * Lado da página: conversa com o worker por promessas e callbacks.
@@ -13,9 +13,10 @@ export interface Separacao {
 }
 
 export interface EventosCliente {
-  aoBaixar?: (baixados: number, total: number, doCache: boolean) => void;
-  aoPronto?: (info: { threads: number; backend: string; fontes: string[] }) => void;
-  aoErroGeral?: (mensagem: string) => void;
+  aoBaixar?: (motor: MotorModelo, baixados: number, total: number, doCache: boolean) => void;
+  aoPronto?: (info: { motor: MotorModelo; threads: number; backend: string; fontes: string[] }) => void;
+  /** motor definido = o modelo daquele motor não carregou */
+  aoErroGeral?: (mensagem: string, motor?: MotorModelo) => void;
 }
 
 export type ProgressoSeparacao = LeituraEta;
@@ -33,7 +34,7 @@ export class ClienteSeparacao {
   private readonly worker: Worker;
   private proximoId = 1;
   private readonly pendentes = new Map<number, Pendente>();
-  private preparado = false;
+  private readonly preparados = new Set<MotorModelo>();
 
   constructor(private readonly eventos: EventosCliente = {}) {
     this.worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module", name: "djset-separacao" });
@@ -41,11 +42,11 @@ export class ClienteSeparacao {
     this.worker.onerror = (ev) => this.eventos.aoErroGeral?.(ev.message || "o worker de separação caiu");
   }
 
-  /** Baixa (ou pega do cache) e abre o modelo. Pode chamar mais de uma vez. */
-  preparar(base: string, threads = sugerirThreads()) {
-    if (this.preparado) return;
-    this.preparado = true;
-    this.postar({ tipo: "preparar", base, threads });
+  /** Baixa (ou pega do cache) e abre o modelo do motor. Pode chamar mais de uma vez. */
+  preparar(motor: MotorModelo, base: string, threads = sugerirThreads()) {
+    if (this.preparados.has(motor)) return;
+    this.preparados.add(motor);
+    this.postar({ tipo: "preparar", motor, base, threads });
   }
 
   separar(
@@ -94,7 +95,7 @@ export class ClienteSeparacao {
   private receber(msg: RespostaWorker) {
     switch (msg.tipo) {
       case "download":
-        this.eventos.aoBaixar?.(msg.baixados, msg.total, msg.doCache);
+        this.eventos.aoBaixar?.(msg.motor, msg.baixados, msg.total, msg.doCache);
         break;
       case "pronto":
         this.eventos.aoPronto?.(msg);
@@ -122,8 +123,8 @@ export class ClienteSeparacao {
           const p = this.tirar(msg.id);
           p?.rejeitar(new Error(msg.mensagem));
         } else {
-          this.preparado = false;
-          this.eventos.aoErroGeral?.(msg.mensagem);
+          if (msg.motor) this.preparados.delete(msg.motor);
+          this.eventos.aoErroGeral?.(msg.mensagem, msg.motor);
         }
         break;
     }
