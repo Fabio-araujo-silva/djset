@@ -68,3 +68,12 @@
   color: var(--chassi-0);
   font-weight: 700;
 }
+
+.tecla.trecho {
+  justify-content: flex-start;
+  gap: var(--g2);
+  padding: 6px 8px 5px;
+}
+.tecla.trecho[aria-pressed="true"] {
+  padding: 7px 7px 4px 9px;
+}
