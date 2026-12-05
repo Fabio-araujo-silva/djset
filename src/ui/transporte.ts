@@ -1,4 +1,4 @@
-import type { Profundidade } from "../audio/wav";
+import { FORMATOS, type Formato } from "../audio/exportar";
 import { estado } from "../estado/app";
 import { lerPreferencias, salvarPreferencias } from "../estado/preferencias";
 import { h } from "./dom";
@@ -8,7 +8,7 @@ export interface EventosTransporte {
   aoTocar: () => void;
   aoParar: () => void;
   aoLoop: (batidas: number | null) => void;
-  aoExportar: (pacote: "todos" | "acapella" | "instrumental", bits: Profundidade) => void;
+  aoExportar: (pacote: "todos" | "acapella" | "instrumental") => void;
 }
 
 const LOOPS = [1, 4, 8, 16];
@@ -23,17 +23,26 @@ export function criarTransporte(ev: EventosTransporte): HTMLElement {
   );
   const sairLoop = h("button", { class: "tecla", title: "Sair do loop (duplo clique na onda)", onclick: () => ev.aoLoop(null) }, "SAIR");
 
-  const bits = h(
-    "select",
-    { class: "seletor", "aria-label": "Formato do WAV" },
-    h("option", { value: "24" }, "WAV 24 BITS"),
-    h("option", { value: "16" }, "WAV 16 BITS"),
-    h("option", { value: "32" }, "WAV 32 FLOAT"),
-  ) as HTMLSelectElement;
-  bits.value = String(lerPreferencias().bits);
-  bits.addEventListener("change", () => salvarPreferencias({ bits: Number(bits.value) as Profundidade }));
+  // Só dois formatos: WAV (sem perda) e MP3 320 (leve). Fica guardado.
+  const DICA: Record<Formato, string> = { wav: "WAV 24 bits: sem perda, qualidade de estúdio", mp3: "MP3 320 kbps: arquivo leve que toca em tudo" };
+  const botoesFormato = FORMATOS.map((f) =>
+    h(
+      "button",
+      {
+        class: "tecla formato",
+        role: "radio",
+        "data-formato": f,
+        title: DICA[f],
+        onclick: () => {
+          salvarPreferencias({ formato: f });
+          atualizar();
+        },
+      },
+      f.toUpperCase(),
+    ),
+  );
   const exp = (pacote: "todos" | "acapella" | "instrumental", rotulo: string, dica: string, classe = "tecla") =>
-    h("button", { class: classe, title: dica, onclick: () => ev.aoExportar(pacote, Number(bits.value) as Profundidade) }, rotulo);
+    h("button", { class: classe, title: dica, onclick: () => ev.aoExportar(pacote) }, rotulo);
   const botoesExp = [
     exp("acapella", "ACAPELLA", "Baixar só a voz"),
     exp("instrumental", "INSTRUM.", "Baixar tudo menos a voz"),
@@ -47,8 +56,8 @@ export function criarTransporte(ev: EventosTransporte): HTMLElement {
     h("div", { class: "botoes-transporte" }, inicio, tocar, parar),
     h("p", { class: "etiqueta" }, "LOOP (TEMPOS)"),
     h("div", { class: "grupo-teclas loops" }, ...botoesLoop, sairLoop),
-    h("p", { class: "etiqueta" }, "GRAVAR"),
-    bits,
+    h("p", { class: "etiqueta" }, "GRAVAR EM"),
+    h("div", { class: "grupo-teclas formatos", role: "radiogroup", "aria-label": "Formato do arquivo" }, ...botoesFormato),
     h("div", { class: "grupo-teclas exportar" }, ...botoesExp),
   );
 
@@ -57,7 +66,13 @@ export function criarTransporte(ev: EventosTransporte): HTMLElement {
     const s = estado.get();
     const temAudio = !!s.audio;
     for (const b of [inicio, tocar, parar, ...botoesLoop, sairLoop]) b.disabled = !temAudio;
-    for (const b of [...botoesExp, bits]) b.disabled = !s.stems || s.fase === "separando";
+    for (const b of [...botoesExp, ...botoesFormato]) b.disabled = !s.stems || s.fase === "separando";
+    const formato = lerPreferencias().formato;
+    for (const b of botoesFormato) {
+      const marcado = b.dataset.formato === formato;
+      b.setAttribute("aria-checked", String(marcado));
+      b.setAttribute("aria-pressed", String(marcado));
+    }
     tocar.textContent = s.tocando ? "❚❚" : "▶";
     tocar.setAttribute("aria-label", s.tocando ? "Pausar" : "Tocar");
     tocar.setAttribute("aria-pressed", String(s.tocando));

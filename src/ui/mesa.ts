@@ -86,7 +86,7 @@ export class Mesa {
     solo.addEventListener("click", () => ev.aoMudar(info.id, { solo: solo.getAttribute("aria-pressed") !== "true" }));
     const exportar = h(
       "button",
-      { class: "tecla mini", title: `Baixar só ${info.rotulo.toLowerCase()} (WAV)`, onclick: () => ev.aoExportar(info.id) },
+      { class: "tecla mini", title: `Baixar só ${info.rotulo.toLowerCase()}`, onclick: () => ev.aoExportar(info.id) },
       "⤓",
     );
 

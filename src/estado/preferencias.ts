@@ -1,17 +1,18 @@
+import type { Formato } from "../audio/exportar";
+
 /** Preferências que sobrevivem entre visitas (localStorage). */
 export interface Preferencias {
-  bits: 16 | 24 | 32;
+  /** formato de gravação dos stems: WAV ou MP3 */
+  formato: Formato;
 }
 
 const CHAVE = "djset:preferencias";
-const PADRAO: Preferencias = { bits: 24 };
+const PADRAO: Preferencias = { formato: "wav" };
 
 export function lerPreferencias(): Preferencias {
   try {
     const salvo = JSON.parse(localStorage.getItem(CHAVE) ?? "{}") as Partial<Preferencias>;
-    return {
-      bits: salvo.bits === 16 || salvo.bits === 32 ? salvo.bits : 24,
-    };
+    return { formato: salvo.formato === "mp3" ? "mp3" : "wav" };
   } catch {
     return { ...PADRAO };
   }

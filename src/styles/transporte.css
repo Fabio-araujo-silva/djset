@@ -39,3 +39,11 @@
 .exportar .tecla.primaria {
   flex-basis: 100%;
 }
+
+.formatos .tecla {
+  flex: 1;
+}
+.formatos .tecla[aria-pressed="true"] {
+  background: var(--lcd);
+  color: var(--lcd-fundo);
+}

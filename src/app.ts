@@ -5,8 +5,8 @@ import { baixar, exportar } from "./audio/exportar";
 import { loopEmBatidas } from "./audio/grade";
 import { aplicarPreset, ganhosEfetivos, type CanalMesa, type Preset } from "./audio/mixagem";
 import { Player } from "./audio/player";
-import type { Profundidade } from "./audio/wav";
 import { type EstadoModelo, estado, mesaInicial, STEMS } from "./estado/app";
+import { lerPreferencias } from "./estado/preferencias";
 import { buscarNoHistorico, chaveDoArquivo, salvarNoHistorico } from "./estado/historico";
 import { modeloEmCache } from "./separation/carregador";
 import { ClienteSeparacao } from "./separation/cliente";
@@ -67,7 +67,7 @@ export function iniciarApp(raiz: HTMLElement) {
   const mesa = new Mesa({
     aoMudar: (id, canal) => mudarMesa({ [id]: { ...estado.get().mesa[id], ...canal } }, null),
     aoPreset: (p) => preset(p),
-    aoExportar: (id) => exportarPacote(id, 24),
+    aoExportar: (id) => void exportarPacote(id),
   });
 
   const separador = criarSeparador({
@@ -86,7 +86,7 @@ export function iniciarApp(raiz: HTMLElement) {
       estado.set({ tocando: false });
     },
     aoLoop: (n) => definirLoopEmBatidas(n),
-    aoExportar: (pacote, bits) => exportarPacote(pacote, bits),
+    aoExportar: (pacote) => void exportarPacote(pacote),
   });
 
   raiz.append(
@@ -331,19 +331,27 @@ export function iniciarApp(raiz: HTMLElement) {
     ondas.definirLoop(loop);
   }
 
-  function exportarPacote(pacote: string, bits: Profundidade) {
+  let gravando = false;
+  async function exportarPacote(pacote: string) {
     const s = estado.get();
-    if (!s.stems || !s.arquivo) return;
+    if (!s.stems || !s.arquivo || gravando) return;
+    const formato = lerPreferencias().formato;
+    gravando = true;
+    const msgAntes = s.mensagem;
+    if (formato === "mp3") estado.set({ mensagem: "GRAVANDO MP3 320..." });
     try {
       // separou só um trecho? grava só ele, não a música inteira com silêncio
       const { trecho } = s.stems;
       const saidas = trecho ? fatiarTrecho(s.stems.saidas, trecho, TAXA) : s.stems.saidas;
       const base = semExtensao(s.arquivo.nome) + (trecho ? ` - trecho ${rotuloTrecho(trecho)}` : "");
-      const a = exportar({ fontes: s.stems.fontes, saidas, taxa: TAXA }, pacote, base, bits);
+      const a = await exportar({ fontes: s.stems.fontes, saidas, taxa: TAXA }, pacote, base, formato);
       baixar(a);
       avisar(`GRAVADO: ${a.nome}`);
     } catch (e) {
       avisar(e instanceof Error ? e.message : String(e), "erro");
+    } finally {
+      gravando = false;
+      if (estado.get().mensagem === "GRAVANDO MP3 320...") estado.set({ mensagem: msgAntes });
     }
   }
 
