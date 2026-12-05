@@ -23,6 +23,7 @@
   "dependencies": {
     "@fontsource/silkscreen": "^5.3.0",
     "@fontsource/vt323": "^5.3.0",
-    "onnxruntime-web": "^1.31.1"
+    "onnxruntime-web": "^1.31.1",
+    "wasm-media-encoders": "^0.7.0"
   }
 }
