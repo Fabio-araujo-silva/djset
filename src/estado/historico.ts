@@ -1,11 +1,10 @@
 import { fp16ParaFp32, fp32ParaFp16 } from "../separation/demucs/fp16";
-import type { Motor } from "../separation/protocolo";
 
 /**
  * Histórico de separações no IndexedDB: reabrir a mesma música carrega os
  * stems na hora, sem rodar a IA de novo (que leva minutos numa CPU comum).
  *
- * A chave é o SHA-256 do arquivo + motor + sobreposição. Os stems ficam em
+ * A chave é o SHA-256 do arquivo + sobreposição (+ trecho). Os stems ficam em
  * float16 (metade do espaço; ~66 dB de faixa útil por amostra, folgado pra
  * escuta e mixagem). Guarda as últimas N separações e apaga as mais velhas.
  */
@@ -17,7 +16,6 @@ export const MAXIMO = 4;
 export interface RegistroHistorico {
   chave: string;
   nome: string;
-  motor: Motor;
   fontes: string[];
   taxa: number;
   amostras: number;
@@ -50,13 +48,13 @@ function pedir<T>(req: IDBRequest<T>): Promise<T> {
 
 export async function chaveDoArquivo(
   dados: ArrayBuffer,
-  motor: Motor,
   overlap: number,
   trecho: { ini: number; fim: number } | null = null,
 ): Promise<string> {
   const h = await crypto.subtle.digest("SHA-256", dados);
   const hex = Array.from(new Uint8Array(h), (b) => b.toString(16).padStart(2, "0")).join("");
-  const base = `${hex}:${motor}:${motor === "ia" ? overlap : 0}`;
+  // o "ia" fica na chave pra continuar achando as separações já salvas
+  const base = `${hex}:ia:${overlap}`;
   // trecho em milissegundos: o mesmo loop marcado de novo acha a separação
   return trecho ? `${base}:${Math.round(trecho.ini * 1000)}-${Math.round(trecho.fim * 1000)}` : base;
 }
@@ -67,7 +65,6 @@ export async function salvarNoHistorico(r: Omit<RegistroHistorico, "dados" | "qu
     const registro: RegistroHistorico = {
       chave: r.chave,
       nome: r.nome,
-      motor: r.motor,
       fontes: r.fontes,
       taxa: r.taxa,
       amostras: r.amostras,
@@ -94,7 +91,7 @@ export async function salvarNoHistorico(r: Omit<RegistroHistorico, "dados" | "qu
 
 export async function buscarNoHistorico(
   chave: string,
-): Promise<{ fontes: string[]; saidas: Float32Array[][]; motor: Motor; segundos: number } | null> {
+): Promise<{ fontes: string[]; saidas: Float32Array[][]; segundos: number } | null> {
   try {
     const db = await abrir();
     const r = (await pedir(db.transaction(LOJA).objectStore(LOJA).get(chave))) as RegistroHistorico | undefined;
@@ -102,7 +99,6 @@ export async function buscarNoHistorico(
     if (!r) return null;
     return {
       fontes: r.fontes,
-      motor: r.motor,
       segundos: r.segundos,
       saidas: r.dados.map((f) => f.map((c) => fp16ParaFp32(c))),
     };

@@ -6,11 +6,10 @@ import { loopEmBatidas } from "./audio/grade";
 import { aplicarPreset, ganhosEfetivos, type CanalMesa, type Preset } from "./audio/mixagem";
 import { Player } from "./audio/player";
 import type { Profundidade } from "./audio/wav";
-import { type EstadoModelo, estado, mesaInicial, modeloDoMotor, STEMS } from "./estado/app";
+import { type EstadoModelo, estado, mesaInicial, STEMS } from "./estado/app";
 import { buscarNoHistorico, chaveDoArquivo, salvarNoHistorico } from "./estado/historico";
 import { modeloEmCache } from "./separation/carregador";
 import { ClienteSeparacao } from "./separation/cliente";
-import type { Motor, MotorModelo } from "./separation/protocolo";
 import { encaixarTrecho, fatiarTrecho, recortarTrecho, rotuloTrecho } from "./audio/trecho";
 import { criarAjuda } from "./ui/ajuda";
 import { avisar, elementoAviso } from "./ui/aviso";
@@ -20,14 +19,13 @@ import { h, trocar } from "./ui/dom";
 import { semExtensao, tempo } from "./ui/formato";
 import { Mesa } from "./ui/mesa";
 import { Ondas } from "./ui/ondas";
-import { criarSeparador, OVERLAP, type Qualidade } from "./ui/separador";
+import { criarSeparador, OVERLAP } from "./ui/separador";
 import { criarTransporte } from "./ui/transporte";
 import { criarVisor } from "./ui/visor";
 
 const TAXA = 44100;
-const pastaModelo = (nome: string) => new URL(`${import.meta.env.BASE_URL}models/${nome}/`, location.href).toString();
-/** Onde fica o modelo de cada motor: Demucs (IA) e Spleeter (LEVE). */
-const BASES: Record<MotorModelo, string> = { ia: pastaModelo("htdemucs"), leve: pastaModelo("spleeter") };
+/** Onde fica o modelo de IA (Demucs v4), o único método de separação. */
+const BASE_MODELO = new URL(`${import.meta.env.BASE_URL}models/htdemucs/`, location.href).toString();
 
 /** Deixa o navegador pintar antes de uma conta pesada na thread principal. */
 const respirar = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -48,16 +46,15 @@ export function iniciarApp(raiz: HTMLElement) {
   /** bytes do arquivo aberto, só pra calcular a chave do histórico */
   let bytesArquivo: ArrayBuffer | null = null;
 
-  /** Atualiza o estado do modelo de um motor. */
-  const mudarModelo = (motor: MotorModelo, parcial: Partial<EstadoModelo>) =>
-    estado.set((s) => ({ modelos: { ...s.modelos, [motor]: { ...s.modelos[motor], ...parcial } } }));
+  /** Atualiza o estado do modelo. */
+  const mudarModelo = (parcial: Partial<EstadoModelo>) => estado.set((s) => ({ modelo: { ...s.modelo, ...parcial } }));
 
   const cliente = new ClienteSeparacao({
-    aoBaixar: (motor, baixados, total, doCache) =>
-      mudarModelo(motor, { situacao: baixados >= total ? "abrindo" : "baixando", baixados, total, doCache }),
-    aoPronto: ({ motor, threads }) => mudarModelo(motor, { situacao: "pronto", threads }),
-    aoErroGeral: (msg, motor) => {
-      if (motor) mudarModelo(motor, { situacao: "erro" });
+    aoBaixar: (baixados, total, doCache) =>
+      mudarModelo({ situacao: baixados >= total ? "abrindo" : "baixando", baixados, total, doCache }),
+    aoPronto: ({ threads }) => mudarModelo({ situacao: "pronto", threads }),
+    aoErroGeral: (msg, doModelo) => {
+      if (doModelo) mudarModelo({ situacao: "erro" });
       estado.set({ erro: `MODELO: ${msg}` });
       avisar(msg, "erro", 6000);
     },
@@ -74,7 +71,7 @@ export function iniciarApp(raiz: HTMLElement) {
   });
 
   const separador = criarSeparador({
-    aoSeparar: (motor, q) => void separar(motor, q),
+    aoSeparar: () => void separar(),
     aoCancelar: () => {
       if (separacaoAtual !== null) cliente.cancelar(separacaoAtual);
       estado.set({ mensagem: "CANCELANDO... (TERMINA O SEGMENTO ATUAL)" });
@@ -157,7 +154,7 @@ export function iniciarApp(raiz: HTMLElement) {
       await respirar();
       const tom = detectarTom(audio.canais, TAXA);
       ondas.definirBatida(bpm);
-      estado.set({ fase: "pronto", bpm, tom, mensagem: "PRONTO. ESCOLHA O MOTOR E APERTE SEPARAR." });
+      estado.set({ fase: "pronto", bpm, tom, mensagem: "PRONTO. APERTE SEPARAR." });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       estado.set({ fase: estado.get().audio ? "pronto" : "vazio", erro: msg });
@@ -166,17 +163,12 @@ export function iniciarApp(raiz: HTMLElement) {
   }
 
   // ---------- separação ----------
-  const ROTULO_MOTOR: Record<Motor, string> = {
-    ia: "SEPARANDO COM IA",
-    leve: "SEPARANDO (LEVE)",
-    rapido: "SEPARANDO (RÁPIDO)",
-  };
   /** Acima disso (s) vale avisar como acelerar. */
   const LONGO_DEMAIS = 20 * 60;
 
   /**
    * Notebook na bateria costuma prender a CPU na frequência base (o i3 de
-   * 1,2 GHz roda a IA umas 3x mais devagar). O motor LEVE e o trecho resolvem.
+   * 1,2 GHz roda a IA umas 3x mais devagar). Tomada ou o trecho resolvem.
    */
   async function dicaDeDemora() {
     type Bateria = { charging: boolean };
@@ -184,42 +176,39 @@ export function iniciarApp(raiz: HTMLElement) {
     const bateria = await nav.getBattery?.().catch(() => null);
     const texto =
       bateria && !bateria.charging
-        ? "NA BATERIA A CPU FICA LENTA: LIGUE NA TOMADA, OU USE O MOTOR LEVE OU SÓ O TRECHO DO LOOP."
-        : "VAI DEMORAR: USE O MOTOR LEVE (~9X MAIS RÁPIDO) OU SEPARE SÓ O TRECHO DO LOOP.";
+        ? "NA BATERIA A CPU FICA LENTA: LIGUE NA TOMADA OU SEPARE SÓ O TRECHO DO LOOP."
+        : "VAI DEMORAR: PRA ACELERAR, SEPARE SÓ O TRECHO DO LOOP.";
     avisar(texto, "info", 12000);
   }
-  async function separar(motor: Motor, qualidade: Qualidade) {
+  async function separar() {
     const s = estado.get();
     if (!s.audio || s.fase === "separando") return;
 
-    const overlap = OVERLAP[qualidade];
     const trecho = s.soTrecho && s.loop ? { ...s.loop } : null;
-    const chave = bytesArquivo ? await chaveDoArquivo(bytesArquivo, motor, overlap, trecho) : null;
+    const chave = bytesArquivo ? await chaveDoArquivo(bytesArquivo, OVERLAP, trecho) : null;
     if (chave) {
       const salvo = await buscarNoHistorico(chave);
       if (salvo) {
-        receberStems(salvo.fontes, salvo.saidas, salvo.motor, salvo.segundos, trecho);
+        receberStems(salvo.fontes, salvo.saidas, salvo.segundos, trecho);
         estado.set({ mensagem: "JÁ TINHA SEPARADO ESSA. CARREGADA DO HISTÓRICO." });
         return;
       }
     }
 
-    const modelo = modeloDoMotor({ motor, modelos: s.modelos });
-    if (motor !== "rapido" && modelo && modelo.situacao !== "pronto") {
-      cliente.preparar(motor, BASES[motor]);
-      if (modelo.situacao === "parado" || modelo.situacao === "erro") mudarModelo(motor, { situacao: "baixando" });
+    if (s.modelo.situacao !== "pronto") {
+      cliente.preparar(BASE_MODELO);
+      if (s.modelo.situacao === "parado" || s.modelo.situacao === "erro") mudarModelo({ situacao: "baixando" });
     }
     estado.set({
       fase: "separando",
       erro: null,
       progresso: { fracao: 0, restante: null, rotulo: "" },
-      mensagem: `${ROTULO_MOTOR[motor]}${trecho ? " · SÓ O TRECHO" : ""}...`,
+      mensagem: `SEPARANDO COM IA${trecho ? " · SÓ O TRECHO" : ""}...`,
     });
 
     const pararDeOlharModelo = estado.observar(
-      (e) => (motor === "rapido" ? null : e.modelos[motor]),
+      (e) => e.modelo,
       (m) => {
-        if (!m) return;
         if (m.situacao === "baixando" && m.total > 0) {
           estado.set({
             mensagem: `BAIXANDO MODELO ${Math.floor((100 * m.baixados) / m.total)}% (SÓ NA 1ª VEZ)`,
@@ -235,18 +224,15 @@ export function iniciarApp(raiz: HTMLElement) {
     let jaDeuDica = false;
     const recorte = trecho ? recortarTrecho(s.audio.canais, s.audio.taxa, trecho) : null;
     const total = s.audio.canais[0].length;
-    const tarefa = cliente.separar(recorte ? recorte.canais : s.audio.canais, s.audio.taxa, motor, {
-      overlap,
+    const tarefa = cliente.separar(recorte ? recorte.canais : s.audio.canais, s.audio.taxa, {
+      overlap: OVERLAP,
       aoProgresso: (p) => {
-        if (!jaDeuDica && motor !== "rapido" && p.restante !== null && p.restante > LONGO_DEMAIS) {
+        if (!jaDeuDica && p.restante !== null && p.restante > LONGO_DEMAIS) {
           jaDeuDica = true;
           void dicaDeDemora();
         }
         estado.set({
-          mensagem:
-            motor === "rapido"
-              ? `SEPARANDO · ${Math.round(p.fracao * 100)}%`
-              : `${ROTULO_MOTOR[motor]} · ${motor === "ia" ? "SEGMENTO" : "BLOCO"} ${Math.min(p.feitos + 1, p.total)}/${p.total} · ${tempo(p.decorrido, false)}`,
+          mensagem: `SEPARANDO COM IA · SEGMENTO ${Math.min(p.feitos + 1, p.total)}/${p.total} · ${tempo(p.decorrido, false)}`,
           progresso: { fracao: p.fracao, restante: p.restante, rotulo: "separando" },
         });
       },
@@ -255,12 +241,11 @@ export function iniciarApp(raiz: HTMLElement) {
     try {
       const r = await tarefa.resultado;
       const saidas = recorte ? encaixarTrecho(r.saidas, recorte, total, TAXA) : r.saidas;
-      receberStems(r.fontes, saidas, motor, r.segundos, trecho);
+      receberStems(r.fontes, saidas, r.segundos, trecho);
       if (chave && estado.get().arquivo) {
         void salvarNoHistorico({
           chave,
           nome: estado.get().arquivo!.nome,
-          motor,
           fontes: r.fontes,
           taxa: TAXA,
           amostras: saidas[0][0].length,
@@ -287,7 +272,6 @@ export function iniciarApp(raiz: HTMLElement) {
   function receberStems(
     fontes: string[],
     saidas: Float32Array[][],
-    motor: Motor,
     segundos: number,
     trecho: { ini: number; fim: number } | null,
   ) {
@@ -302,7 +286,7 @@ export function iniciarApp(raiz: HTMLElement) {
     const mesaNova = mesaInicial();
     estado.set({
       fase: "separado",
-      stems: { fontes, saidas, motor, segundos, trecho },
+      stems: { fontes, saidas, segundos, trecho },
       progresso: null,
       mesa: mesaNova,
       mensagem:
@@ -383,20 +367,14 @@ export function iniciarApp(raiz: HTMLElement) {
   };
   requestAnimationFrame(laco);
 
-  // Se o modelo do motor escolhido já está no cache, abre em segundo plano:
-  // a 1ª separação começa na hora. Só o do motor escolhido, pra não ocupar
-  // memória com os dois modelos abertos à toa.
-  const abrirSeEmCache = (motor: Motor) => {
-    if (motor === "rapido" || estado.get().modelos[motor].situacao !== "parado") return;
-    void modeloEmCache(BASES[motor]).then((sim) => {
-      if (sim && estado.get().modelos[motor].situacao === "parado") {
-        cliente.preparar(motor, BASES[motor]);
-        mudarModelo(motor, { situacao: "abrindo", doCache: true });
-      }
-    });
-  };
-  abrirSeEmCache(estado.get().motor);
-  estado.observar((s) => s.motor, abrirSeEmCache);
+  // Se o modelo já está no cache, abre em segundo plano: a 1ª separação
+  // começa na hora.
+  void modeloEmCache(BASE_MODELO).then((sim) => {
+    if (sim && estado.get().modelo.situacao === "parado") {
+      cliente.preparar(BASE_MODELO);
+      mudarModelo({ situacao: "abrindo", doCache: true });
+    }
+  });
 
   return { abrirArquivo, alternarPlay, preset, definirLoopEmBatidas, mudarMesa, player, ajuda };
 }

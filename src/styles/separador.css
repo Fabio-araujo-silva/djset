@@ -4,37 +4,18 @@
   gap: var(--g2);
 }
 
-.motores {
-  display: grid;
-  gap: var(--g1);
-}
-
-.tecla.motor {
-  justify-content: flex-start;
-  text-align: left;
-  padding: 6px 8px 5px;
-  gap: var(--g2);
-}
-.tecla.motor[aria-pressed="true"] {
-  padding: 7px 7px 4px 9px;
-  background: var(--chassi-1);
-}
-.motor-texto {
+.motor-unico {
+  margin: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
-.motor-texto b {
+.motor-unico b {
   font-size: 12px;
 }
-.motor-texto small {
+.motor-unico small {
   font-size: 9px;
   color: var(--serigrafia-fraca);
-}
-
-.linha-qualidade {
-  display: flex;
-  flex-direction: column;
 }
 
 .seletor {

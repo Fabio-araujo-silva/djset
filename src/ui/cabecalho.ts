@@ -1,4 +1,4 @@
-import { estado, modeloDoMotor } from "../estado/app";
+import { estado } from "../estado/app";
 import { h } from "./dom";
 
 type EstadoLed = "off" | "on" | "aviso" | "erro" | "piscando";
@@ -25,23 +25,16 @@ export function criarCabecalho(aoAjuda: () => void): HTMLElement {
     ledThreads.definir("aviso", "Página sem isolamento: a IA roda em 1 núcleo só (mais lenta)");
   }
 
-  // o LED segue o modelo do motor escolhido (IA ou LEVE); no RÁPIDO fica apagado
   estado.observar(
-    (s) => `${s.motor}:${modeloDoMotor(s)?.situacao ?? "nenhum"}`,
+    (s) => s.modelo.situacao,
     () => {
-      const s = estado.get();
-      const m = modeloDoMotor(s);
-      if (!m) {
-        ledModelo.definir("off", "O motor RÁPIDO não usa modelo de IA");
-        return;
-      }
-      const nome = s.motor === "ia" ? "Demucs" : "Spleeter";
+      const m = estado.get().modelo;
       const mapa: Record<typeof m.situacao, [EstadoLed, string]> = {
-        parado: ["off", `Modelo ${nome} ainda não carregado`],
-        baixando: ["piscando", `Baixando o modelo ${nome}...`],
-        abrindo: ["piscando", `Preparando o modelo ${nome}...`],
-        pronto: ["on", `Modelo ${nome} pronto${m.doCache ? " (do cache, funciona offline)" : ""}`],
-        erro: ["erro", `Falhou ao carregar o modelo ${nome}`],
+        parado: ["off", "Modelo de IA ainda não carregado"],
+        baixando: ["piscando", "Baixando o modelo de IA..."],
+        abrindo: ["piscando", "Preparando o modelo de IA..."],
+        pronto: ["on", `Modelo de IA pronto${m.doCache ? " (do cache, funciona offline)" : ""}`],
+        erro: ["erro", "Falhou ao carregar o modelo de IA"],
       };
       ledModelo.definir(...mapa[m.situacao]);
     },

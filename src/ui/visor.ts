@@ -26,7 +26,6 @@ export function criarVisor(aoCorrigirBpm?: (fator: number) => void): Visor {
   // o detector às vezes erra a oitava do andamento (87 × 174): o DJ corrige
   const metade = h("button", { class: "bpm-oitava", title: "Metade do BPM", "aria-label": "Metade do BPM", hidden: true, onclick: () => aoCorrigirBpm?.(0.5) }, "½");
   const dobro = h("button", { class: "bpm-oitava", title: "Dobro do BPM", "aria-label": "Dobro do BPM", hidden: true, onclick: () => aoCorrigirBpm?.(2) }, "×2");
-  const motor = h("span", null, "IA");
   const msg = h("span", { class: "msg", role: "status", "aria-live": "polite" });
   const eta = h("span", { class: "eta" });
   const barra = h("div", { class: "segmentos", hidden: true, "aria-hidden": "true" });
@@ -42,7 +41,6 @@ export function criarVisor(aoCorrigirBpm?: (fator: number) => void): Visor {
       { class: "visor-dados" },
       h("span", null, h("b", null, "BPM"), bpm, metade, dobro),
       h("span", null, h("b", null, "TOM"), tom),
-      h("span", null, h("b", null, "MOTOR"), motor),
     ),
     h("div", { class: "visor-status" }, msg, barra, eta),
   );
@@ -68,10 +66,6 @@ export function criarVisor(aoCorrigirBpm?: (fator: number) => void): Visor {
       tom.textContent = s.tom ? `${s.tom.camelot} ${s.tom.curto}` : "-- ---";
       tom.className = s.tom ? "" : "vazio";
       tom.title = s.tom ? s.tom.nome : "";
-    }
-    if (s.motor !== ant.motor || s.stems !== ant.stems) {
-      const m = s.stems?.motor ?? s.motor;
-      motor.textContent = m === "ia" ? "IA DEMUCS V4" : m === "leve" ? "LEVE SPLEETER" : "RÁPIDO";
     }
     if (s.mensagem !== ant.mensagem || s.erro !== ant.erro) {
       msg.textContent = s.erro ?? s.mensagem;
