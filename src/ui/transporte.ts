@@ -56,9 +56,13 @@ export function criarTransporte(ev: EventosTransporte): HTMLElement {
     h("div", { class: "botoes-transporte" }, inicio, tocar, parar),
     h("p", { class: "etiqueta" }, "LOOP (TEMPOS)"),
     h("div", { class: "grupo-teclas loops" }, ...botoesLoop, sairLoop),
-    h("p", { class: "etiqueta" }, "GRAVAR EM"),
-    h("div", { class: "grupo-teclas formatos", role: "radiogroup", "aria-label": "Formato do arquivo" }, ...botoesFormato),
-    h("div", { class: "grupo-teclas exportar" }, ...botoesExp),
+    h(
+      "div",
+      { class: "bloco-gravar" },
+      h("p", { class: "etiqueta" }, "GRAVAR EM"),
+      h("div", { class: "grupo-teclas formatos", role: "radiogroup", "aria-label": "Formato do arquivo" }, ...botoesFormato),
+      h("div", { class: "grupo-teclas exportar" }, ...botoesExp),
+    ),
   );
 
   let loopAtivo: number | null = null;
