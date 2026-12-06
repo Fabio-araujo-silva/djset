@@ -32,6 +32,15 @@
   color: var(--serigrafia-fraca);
   padding: 0 calc(32px + var(--g2)) var(--g1) var(--g2);
 }
+/* títulos alinhados com os valores: à direita, menos o nome da faixa */
+.hist-cabeca span:not(:first-child) {
+  text-align: right;
+}
+.hist-cabeca {
+  /* mesmo recuo da lista: borda (2px) + respiro do botão */
+  padding-left: calc(var(--g2) + 2px);
+  padding-right: calc(32px + var(--g2) + 2px);
+}
 .historico[data-vazio] .hist-cabeca {
   display: none;
 }

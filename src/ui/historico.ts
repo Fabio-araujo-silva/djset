@@ -34,7 +34,6 @@ export function criarHistorico(aoAbrir: (f: FaixaListada) => void): Historico {
       h("span", null, "TOM"),
       h("span", null, "DURAÇÃO"),
       h("span", null, "QUANDO"),
-      h("span"),
     ),
     lista,
     vazio,
