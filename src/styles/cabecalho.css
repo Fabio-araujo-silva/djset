@@ -98,12 +98,23 @@
   .led span { display: none; }
 }
 
-.botao-historico {
+.topo .botao-historico {
   font-size: 10px;
   padding: 6px 10px 5px;
 }
 @media (max-width: 700px) {
-  .botao-historico {
+  .topo {
+    gap: var(--g2);
+    padding: 0 var(--g1);
+  }
+  .topo .botao-historico {
+    padding: 6px 6px 5px;
+    letter-spacing: 0;
+  }
+}
+@media (max-width: 420px) {
+  /* no celular estreito, o histórico fica logo abaixo e os LEDs bastam */
+  .topo .botao-historico {
     display: none;
   }
 }
