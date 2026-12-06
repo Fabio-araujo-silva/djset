@@ -16,13 +16,16 @@ export interface InfoStem {
 
 /** Ordem na tela: voz primeiro, que é o que o DJ mais procura. */
 export const STEMS: InfoStem[] = [
-  { id: "vocals", rotulo: "VOZ", curto: "VOZ", cor: "var(--voz)", tecla: "1" },
-  { id: "drums", rotulo: "BATERIA", curto: "BAT", cor: "var(--bateria)", tecla: "2" },
-  { id: "bass", rotulo: "BAIXO", curto: "BXO", cor: "var(--baixo)", tecla: "3" },
-  { id: "other", rotulo: "OUTROS", curto: "OUT", cor: "var(--outros)", tecla: "4" },
+  { id: "vocals", rotulo: "Voz", curto: "VOZ", cor: "var(--voz)", tecla: "1" },
+  { id: "drums", rotulo: "Bateria", curto: "BAT", cor: "var(--bateria)", tecla: "2" },
+  { id: "bass", rotulo: "Baixo", curto: "BXO", cor: "var(--baixo)", tecla: "3" },
+  { id: "other", rotulo: "Outros", curto: "OUT", cor: "var(--outros)", tecla: "4" },
 ];
 
 export type Fase = "vazio" | "lendo" | "pronto" | "separando" | "separado";
+
+/** Biblioteca (lista de músicas) ou a música aberta. */
+export type Tela = "biblioteca" | "faixa";
 
 export interface Arquivo {
   nome: string;
@@ -48,6 +51,7 @@ export interface EstadoModelo {
 }
 
 export interface EstadoApp {
+  tela: Tela;
   fase: Fase;
   arquivo: Arquivo | null;
   audio: { canais: Float32Array[]; taxa: number } | null;
@@ -76,6 +80,7 @@ export function mesaInicial(): Record<string, CanalMesa> {
 }
 
 export const estado = criarStore<EstadoApp>({
+  tela: "biblioteca",
   fase: "vazio",
   arquivo: null,
   audio: null,
@@ -88,6 +93,6 @@ export const estado = criarStore<EstadoApp>({
   mesa: mesaInicial(),
   tocando: false,
   loop: null,
-  mensagem: "INSIRA UMA MÚSICA",
+  mensagem: "",
   erro: null,
 });

@@ -1,4 +1,4 @@
-/** Formatações do visor. */
+/** Formatações de tempo e tamanho pra tela. */
 
 /** 83.4 → "01:23.4" */
 export function tempo(seg: number, decimos = true): string {
@@ -9,14 +9,14 @@ export function tempo(seg: number, decimos = true): string {
   return `${String(m).padStart(2, "0")}:${ss}`;
 }
 
-/** Tempo restante em linguagem de gente: "~3 MIN", "~40 S", "~2H10". */
+/** Tempo restante em linguagem de gente: "faltam ~3 min", "~40 s", "~2h10". */
 export function restante(seg: number | null): string {
-  if (seg === null || !Number.isFinite(seg)) return "CALCULANDO...";
-  if (seg < 60) return `~${Math.max(5, Math.round(seg / 5) * 5)} S`;
+  if (seg === null || !Number.isFinite(seg)) return "calculando...";
+  if (seg < 60) return `faltam ~${Math.max(5, Math.round(seg / 5) * 5)} s`;
   const min = Math.round(seg / 60);
-  if (min < 90) return `~${min} MIN`;
+  if (min < 90) return `faltam ~${min} min`;
   const h = Math.floor(min / 60);
-  return `~${h}H${String(min - h * 60).padStart(2, "0")}`;
+  return `faltam ~${h}h${String(min - h * 60).padStart(2, "0")}`;
 }
 
 /** 87_654_321 → "83,6 MB" */

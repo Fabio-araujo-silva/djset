@@ -14,15 +14,15 @@ import { encaixarTrecho, fatiarTrecho, recortarTrecho, rotuloTrecho } from "./au
 import { criarAjuda } from "./ui/ajuda";
 import { avisar, elementoAviso } from "./ui/aviso";
 import { criarBandeja, ligarArrastar } from "./ui/bandeja";
-import { criarCabecalho } from "./ui/cabecalho";
-import { h, trocar } from "./ui/dom";
+import { h } from "./ui/dom";
+import { criarJanelaExportar } from "./ui/exportar-janela";
+import { criarFaixaTopo } from "./ui/faixa-topo";
 import { criarHistorico } from "./ui/historico";
 import { semExtensao, tempo } from "./ui/formato";
-import { Mesa } from "./ui/mesa";
-import { Ondas } from "./ui/ondas";
-import { criarSeparador, OVERLAP } from "./ui/separador";
-import { criarTransporte } from "./ui/transporte";
-import { criarVisor } from "./ui/visor";
+import { criarLateral } from "./ui/lateral";
+import { criarPlayerBarra } from "./ui/player-barra";
+import { criarSeparacao, OVERLAP } from "./ui/separacao";
+import { Trilhas } from "./ui/trilhas";
 
 const TAXA = 44100;
 /** Onde fica o modelo de IA (Demucs v4), o único método de separação. */
@@ -34,15 +34,6 @@ const respirar = () => new Promise<void>((r) => requestAnimationFrame(() => setT
 export function iniciarApp(raiz: HTMLElement) {
   const player = new Player();
   const ajuda = criarAjuda();
-  const visor = criarVisor((fator) => {
-    const b = estado.get().bpm;
-    if (!b || b.bpm <= 0) return;
-    const nova = { ...b, bpm: Math.round(b.bpm * fator * 100) / 100 };
-    // na metade, a fase continua valendo; no dobro também (só entram batidas no meio)
-    estado.set({ bpm: nova });
-    ondas.definirBatida(nova);
-  });
-  const ondas = new Ondas();
   let separacaoAtual: number | null = null;
   /** bytes do arquivo aberto, só pra calcular a chave do histórico */
   let bytesArquivo: ArrayBuffer | null = null;
@@ -62,60 +53,111 @@ export function iniciarApp(raiz: HTMLElement) {
   });
 
   // ---------- montagem da tela ----------
-  const entradaArquivo = criarBandeja((f) => void abrirArquivo(f));
-  const areaOndas = h("section", { class: "rebaixo area-ondas", "aria-label": "Formas de onda" }, entradaArquivo);
+  // Duas telas, como nos apps de stems: a biblioteca (enviar e reabrir
+  // músicas) e a música aberta (trilhas por stem). O player fica fixo embaixo.
+  const irPara = (tela: "biblioteca" | "faixa") => {
+    estado.set({ tela });
+    window.scrollTo({ top: 0 });
+  };
 
-  const mesa = new Mesa({
+  const historico = criarHistorico((f) => void abrirDoHistorico(f));
+  const envio = criarBandeja((f) => void abrirArquivo(f));
+  const telaBiblioteca = h(
+    "section",
+    { class: "tela", "aria-labelledby": "titulo-biblioteca" },
+    h("h1", { class: "titulo-tela", id: "titulo-biblioteca" }, "Biblioteca"),
+    envio,
+    historico.el,
+  );
+
+  const trilhas = new Trilhas({
     aoMudar: (id, canal) => mudarMesa({ [id]: { ...estado.get().mesa[id], ...canal } }, null),
     aoPreset: (p) => preset(p),
     aoExportar: (id) => void exportarPacote(id),
   });
+  const ondas = trilhas.ondas;
+  const exportarJanela = criarJanelaExportar((pacote) => void exportarPacote(pacote));
 
-  const separador = criarSeparador({
+  const separacao = criarSeparacao({
     aoSeparar: () => void separar(),
     aoCancelar: () => {
       if (separacaoAtual !== null) cliente.cancelar(separacaoAtual);
-      estado.set({ mensagem: "CANCELANDO... (TERMINA O SEGMENTO ATUAL)" });
+      estado.set({ mensagem: "Cancelando... (termina o pedaço atual)" });
     },
   });
 
-  const historico = criarHistorico((f) => void abrirDoHistorico(f));
+  const statusLinha = h("p", { class: "status-linha", role: "status", "aria-live": "polite" });
+  estado.assinar((s, a) => {
+    if (s.mensagem === a.mensagem && s.erro === a.erro && s.fase === a.fase) return;
+    // durante a separação a mensagem aparece no cartão, com a barra
+    const texto = s.fase === "separando" ? "" : (s.erro ?? s.mensagem);
+    statusLinha.textContent = texto;
+    statusLinha.hidden = !texto;
+    statusLinha.toggleAttribute("data-erro", !!s.erro);
+  });
 
-  const transporte = criarTransporte({
-    aoInicio: () => player.buscar(estado.get().loop?.ini ?? 0),
+  const telaFaixa = h(
+    "section",
+    { class: "tela", hidden: true },
+    criarFaixaTopo({
+      aoVoltar: () => irPara("biblioteca"),
+      aoExportar: () => exportarJanela.abrir(),
+      aoCorrigirBpm: (fator) => {
+        const b = estado.get().bpm;
+        if (!b || b.bpm <= 0) return;
+        const nova = { ...b, bpm: Math.round(b.bpm * fator * 100) / 100 };
+        // na metade, a fase continua valendo; no dobro também (só entram batidas no meio)
+        estado.set({ bpm: nova });
+        ondas.definirBatida(nova);
+      },
+    }),
+    statusLinha,
+    separacao,
+    trilhas.el,
+  );
+
+  const playerBarra = criarPlayerBarra({
     aoTocar: () => alternarPlay(),
-    aoParar: () => {
-      player.parar();
-      estado.set({ tocando: false });
+    aoPular: (d) => {
+      player.buscar(player.posicao() + d);
+      if (!player.tocando) atualizarQuadro(true);
+    },
+    aoBuscar: (t) => {
+      player.buscar(t);
+      if (!player.tocando) atualizarQuadro(true);
     },
     aoLoop: (n) => definirLoopEmBatidas(n),
-    aoExportar: (pacote) => void exportarPacote(pacote),
   });
 
-  const chassi = h(
-    "main",
-    { class: "chassi", "data-fase": "vazio" },
-      h("span", { class: "parafusos", "aria-hidden": "true" }),
-    criarCabecalho(ajuda.abrir, () => historico.el.scrollIntoView({ behavior: "smooth" })),
-    visor.el,
-    areaOndas,
-      h("div", { class: "painel-inferior" }, separador, mesa.el, transporte),
+  const casca = h(
+    "div",
+    { class: "app" },
+    criarLateral({
+      aoNova: () => {
+        irPara("biblioteca");
+        envio.click();
+      },
+      aoBiblioteca: () => irPara("biblioteca"),
+      aoFaixa: () => irPara("faixa"),
+      aoAjuda: ajuda.abrir,
+    }),
+    h("main", { class: "conteudo" }, telaBiblioteca, telaFaixa),
   );
-  raiz.append(
-    chassi,
-    h("div", { class: "gaveta", id: "historico" }, historico.el),
-    ajuda.el,
-    elementoAviso(),
-  );
+  raiz.append(casca, playerBarra.el, ajuda.el, exportarJanela.el, elementoAviso());
   ligarArrastar(document.body, (f) => void abrirArquivo(f));
+  // a ajuda pode limpar a biblioteca: relista ao fechar
+  ajuda.el.addEventListener("close", () => void historico.atualizar());
 
-  // O aparelho mostra só o que serve agora: sem música, a bandeja e o
-  // histórico; com música, o separador e o transporte; separada, a mesa.
   estado.observar(
-    (s) => (s.audio ? (s.stems ? "separado" : s.fase === "separando" ? "separando" : "pronto") : "vazio"),
-    (fase) => {
-      chassi.dataset.fase = fase;
+    (s) => s.tela,
+    (tela) => {
+      telaBiblioteca.hidden = tela !== "biblioteca";
+      telaFaixa.hidden = tela !== "faixa";
     },
+  );
+  estado.observar(
+    (s) => !!s.audio,
+    (tem) => casca.toggleAttribute("data-com-audio", tem),
   );
 
   ondas.aoBuscar = (t) => {
@@ -138,7 +180,8 @@ export function iniciarApp(raiz: HTMLElement) {
     estado.set({
       fase: "lendo",
       erro: null,
-      mensagem: `LENDO ${nome.toUpperCase()}...`,
+      mensagem: `Lendo ${nome}...`,
+      tela: "faixa",
       tocando: false,
       stems: null,
       bpm: null,
@@ -152,14 +195,14 @@ export function iniciarApp(raiz: HTMLElement) {
 
   /** Põe a mixagem na tela e no player e analisa BPM e tom. */
   async function carregarMix(arquivo: Arquivo, canais: Float32Array[]) {
-    estado.set({ arquivo, audio: { canais, taxa: TAXA }, mensagem: "ANALISANDO BPM E TOM..." });
-    trocar(areaOndas, ondas.el);
+    estado.set({ arquivo, audio: { canais, taxa: TAXA }, mensagem: "Analisando BPM e tom..." });
     player.definirLoop(null);
     player.carregar([{ id: "mix", canais }], TAXA);
-    ondas.definirPistas([{ id: "mix", rotulo: "MIX", cor: "var(--mix)", canais }], TAXA);
+    trilhas.habilitar(false);
+    ondas.definirPistas([{ id: "mix", rotulo: "Música original", cor: "var(--mix)", canais }], TAXA);
     ondas.definirLoop(null);
     ondas.posicionar(0);
-    visor.atualizarRelogio(0);
+    playerBarra.posicionar(0);
 
     await respirar();
     const bpm = detectarBpm(canais, TAXA);
@@ -172,7 +215,8 @@ export function iniciarApp(raiz: HTMLElement) {
 
   function falhouLeitura(e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
-    estado.set({ fase: estado.get().audio ? "pronto" : "vazio", erro: msg });
+    const temAudio = !!estado.get().audio;
+    estado.set({ fase: temAudio ? "pronto" : "vazio", erro: msg, tela: temAudio ? "faixa" : "biblioteca" });
     avisar(msg, "erro", 6000);
   }
 
@@ -184,7 +228,7 @@ export function iniciarApp(raiz: HTMLElement) {
       bytesArquivo = dados;
       const arquivo = { nome: f.name, duracao: audio.duracao, taxaOriginal: audio.original.taxa, canaisOriginal: audio.original.canais };
       await carregarMix(arquivo, audio.canais);
-      estado.set({ fase: "pronto", mensagem: "PRONTO. APERTE SEPARAR." });
+      estado.set({ fase: "pronto", mensagem: "" });
     } catch (e) {
       falhouLeitura(e);
     }
@@ -193,11 +237,11 @@ export function iniciarApp(raiz: HTMLElement) {
   /** Reabre uma faixa do histórico: os stems voltam sem rodar a IA. */
   async function abrirDoHistorico(f: FaixaListada) {
     if (!f.temStems) {
-      avisar("OS STEMS DESSA SAÍRAM PRA LIBERAR ESPAÇO. ABRA O ARQUIVO DE NOVO PRA SEPARAR.", "info", 7000);
+      avisar("Os stems dessa música saíram pra liberar espaço. Envie o arquivo de novo pra separar.", "info", 7000);
       return;
     }
     if (estado.get().fase === "separando") {
-      avisar("ESPERE A SEPARAÇÃO TERMINAR (OU CANCELE) PRA ABRIR OUTRA.", "info", 5000);
+      avisar("Espere a separação terminar (ou cancele) pra abrir outra.", "info", 5000);
       return;
     }
     if (!comecarLeitura(f.nome)) return;
@@ -216,9 +260,8 @@ export function iniciarApp(raiz: HTMLElement) {
         });
       }
       receberStems(salvo.fontes, salvo.saidas, salvo.segundos, f.trecho);
-      estado.set({ mensagem: "ABERTA DO HISTÓRICO. BOA MIXAGEM!" });
+      avisar("Aberta da biblioteca, sem precisar separar de novo.");
       void historico.atualizar();
-      window.scrollTo({ top: 0 });
     } catch (e) {
       falhouLeitura(e);
     }
@@ -238,8 +281,8 @@ export function iniciarApp(raiz: HTMLElement) {
     const bateria = await nav.getBattery?.().catch(() => null);
     const texto =
       bateria && !bateria.charging
-        ? "NA BATERIA A CPU FICA LENTA: LIGUE NA TOMADA OU SEPARE SÓ O TRECHO DO LOOP."
-        : "VAI DEMORAR: PRA ACELERAR, SEPARE SÓ O TRECHO DO LOOP.";
+        ? "Na bateria a CPU fica lenta: ligue na tomada ou separe só o trecho do loop."
+        : "Vai demorar: pra acelerar, separe só o trecho do loop.";
     avisar(texto, "info", 12000);
   }
   async function separar() {
@@ -252,7 +295,7 @@ export function iniciarApp(raiz: HTMLElement) {
       const salvo = await buscarNoHistorico(chave);
       if (salvo) {
         receberStems(salvo.fontes, salvo.saidas, salvo.segundos, trecho);
-        estado.set({ mensagem: "JÁ TINHA SEPARADO ESSA. CARREGADA DO HISTÓRICO." });
+        avisar("Essa música já tinha sido separada: abri da biblioteca.");
         return;
       }
     }
@@ -265,7 +308,7 @@ export function iniciarApp(raiz: HTMLElement) {
       fase: "separando",
       erro: null,
       progresso: { fracao: 0, restante: null, rotulo: "" },
-      mensagem: `SEPARANDO COM IA${trecho ? " · SÓ O TRECHO" : ""}...`,
+      mensagem: `Preparando${trecho ? " (só o trecho do loop)" : ""}...`,
     });
 
     const pararDeOlharModelo = estado.observar(
@@ -273,12 +316,12 @@ export function iniciarApp(raiz: HTMLElement) {
       (m) => {
         if (m.situacao === "baixando" && m.total > 0) {
           estado.set({
-            mensagem: `BAIXANDO MODELO ${Math.floor((100 * m.baixados) / m.total)}% (SÓ NA 1ª VEZ)`,
+            mensagem: `Baixando a IA (só na 1ª vez): ${Math.floor((100 * m.baixados) / m.total)}%`,
             progresso: { fracao: m.baixados / m.total, restante: null, rotulo: "download" },
           });
         } else if (m.situacao === "abrindo") {
           // zera a barra: senão o título da aba fica em "99%" do download
-          estado.set({ mensagem: "PREPARANDO O MODELO...", progresso: { fracao: 0, restante: null, rotulo: "" } });
+          estado.set({ mensagem: "Preparando a IA...", progresso: { fracao: 0, restante: null, rotulo: "" } });
         }
       },
     );
@@ -294,7 +337,7 @@ export function iniciarApp(raiz: HTMLElement) {
           void dicaDeDemora();
         }
         estado.set({
-          mensagem: `SEPARANDO COM IA · SEGMENTO ${Math.min(p.feitos + 1, p.total)}/${p.total} · ${tempo(p.decorrido, false)}`,
+          mensagem: `Pedaço ${Math.min(p.feitos + 1, p.total)} de ${p.total} · ${tempo(p.decorrido, false)} decorridos`,
           progresso: { fracao: p.fracao, restante: p.restante, rotulo: "separando" },
         });
       },
@@ -325,8 +368,8 @@ export function iniciarApp(raiz: HTMLElement) {
       estado.set({
         fase: estado.get().stems ? "separado" : "pronto",
         progresso: null,
-        erro: cancelado ? null : `FALHOU: ${msg}`,
-        mensagem: cancelado ? "SEPARAÇÃO CANCELADA." : "",
+        erro: cancelado ? null : `A separação falhou: ${msg}`,
+        mensagem: cancelado ? "Separação cancelada." : "",
       });
       if (!cancelado) avisar(msg, "erro", 8000);
     } finally {
@@ -355,14 +398,13 @@ export function iniciarApp(raiz: HTMLElement) {
       stems: { fontes, saidas, segundos, trecho },
       progresso: null,
       mesa: mesaNova,
-      mensagem:
-        `SEPARADO EM ${segundos < 90 ? `${segundos.toFixed(0)} S` : `${(segundos / 60).toFixed(1)} MIN`}` +
-        (trecho ? ` · TRECHO ${tempo(trecho.ini, false)}-${tempo(trecho.fim, false)}` : "") +
-        ". BOA MIXAGEM!",
+      mensagem: "",
     });
     mudarMesa(mesaNova, "tudo");
-    mesa.habilitar(true);
-    avisar("STEMS PRONTOS ▣");
+    trilhas.habilitar(true);
+    if (segundos > 0) {
+      avisar(`Stems prontos em ${segundos < 90 ? `${segundos.toFixed(0)} s` : `${(segundos / 60).toFixed(1).replace(".", ",")} min`}`);
+    }
   }
 
   // ---------- mesa ----------
@@ -370,8 +412,8 @@ export function iniciarApp(raiz: HTMLElement) {
     const nova = { ...estado.get().mesa, ...parcial };
     estado.set({ mesa: nova });
     player.definirMesa(nova);
-    mesa.mostrar(nova);
-    mesa.marcarPreset(presetAtivo);
+    trilhas.mostrar(nova);
+    trilhas.marcarPreset(presetAtivo);
     const g = ganhosEfetivos(nova);
     ondas.definirAudiveis(Object.fromEntries(Object.entries(g).map(([id, v]) => [id, v > 0])));
   }
@@ -403,8 +445,7 @@ export function iniciarApp(raiz: HTMLElement) {
     if (!s.stems || !s.arquivo || gravando) return;
     const formato = lerPreferencias().formato;
     gravando = true;
-    const msgAntes = s.mensagem;
-    if (formato === "mp3") estado.set({ mensagem: "GRAVANDO MP3 320..." });
+    avisar(formato === "mp3" ? "Gravando MP3 320..." : "Gravando WAV...", "info", 60000);
     try {
       // separou só um trecho? grava só ele, não a música inteira com silêncio
       const { trecho } = s.stems;
@@ -412,12 +453,11 @@ export function iniciarApp(raiz: HTMLElement) {
       const base = semExtensao(s.arquivo.nome) + (trecho ? ` - trecho ${rotuloTrecho(trecho)}` : "");
       const a = await exportar({ fontes: s.stems.fontes, saidas, taxa: TAXA }, pacote, base, formato);
       baixar(a);
-      avisar(`GRAVADO: ${a.nome}`);
+      avisar(`Pronto: ${a.nome}`);
     } catch (e) {
       avisar(e instanceof Error ? e.message : String(e), "erro");
     } finally {
       gravando = false;
-      if (estado.get().mensagem === "GRAVANDO MP3 320...") estado.set({ mensagem: msgAntes });
     }
   }
 
@@ -426,12 +466,12 @@ export function iniciarApp(raiz: HTMLElement) {
   function atualizarQuadro(forcar = false) {
     const t = player.posicao();
     if (player.tocando || forcar) {
-      visor.atualizarRelogio(t);
       ondas.posicionar(t);
+      playerBarra.posicionar(t);
     }
     const agora = performance.now();
     if (agora - ultimoVu > 33) {
-      mesa.medir(player.niveis());
+      trilhas.medir(player.niveis());
       ultimoVu = agora;
     }
   }

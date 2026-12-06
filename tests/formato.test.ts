@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bytes, restante, semExtensao, tempo } from "../src/ui/formato";
 
-describe("formatos do visor", () => {
+describe("formatos da tela", () => {
   it("tempo", () => {
     expect(tempo(83.44)).toBe("01:23.4");
     expect(tempo(5)).toBe("00:05.0");
@@ -11,12 +11,12 @@ describe("formatos do visor", () => {
   });
 
   it("tempo restante", () => {
-    expect(restante(null)).toBe("CALCULANDO...");
-    expect(restante(42)).toBe("~40 S");
-    expect(restante(2)).toBe("~5 S");
-    expect(restante(200)).toBe("~3 MIN");
-    expect(restante(89 * 60)).toBe("~89 MIN");
-    expect(restante(130 * 60)).toBe("~2H10");
+    expect(restante(null)).toBe("calculando...");
+    expect(restante(42)).toBe("faltam ~40 s");
+    expect(restante(2)).toBe("faltam ~5 s");
+    expect(restante(200)).toBe("faltam ~3 min");
+    expect(restante(89 * 60)).toBe("faltam ~89 min");
+    expect(restante(130 * 60)).toBe("faltam ~2h10");
   });
 
   it("bytes", () => {

@@ -1,8 +1,8 @@
 import { h } from "./dom";
 
 /**
- * A "bandeja do CD": área de entrada quando não tem música. Aceita
- * arrastar e soltar em qualquer lugar da página, clique ou Enter.
+ * Área de envio da biblioteca: clique, Enter ou arrastar e soltar (em
+ * qualquer lugar da página).
  */
 const ACEITOS = "audio/*,.mp3,.wav,.flac,.ogg,.oga,.m4a,.aac,.opus,.aif,.aiff,.webm";
 
@@ -14,13 +14,13 @@ export function criarBandeja(aoArquivo: (f: File) => void): HTMLElement {
     entrada.value = "";
   });
 
-  const el = h(
+  return h(
     "div",
     {
-      class: "bandeja",
+      class: "envio",
       role: "button",
       tabindex: "0",
-      "aria-label": "Abrir uma música: clique ou arraste o arquivo pra cá",
+      "aria-label": "Enviar uma música: clique ou arraste o arquivo pra cá",
       onclick: () => entrada.click(),
       onkeydown: (ev: KeyboardEvent) => {
         if (ev.key === "Enter" || ev.key === " ") {
@@ -29,15 +29,13 @@ export function criarBandeja(aoArquivo: (f: File) => void): HTMLElement {
         }
       },
     },
-    h("div", { class: "disco", "aria-hidden": "true" }, h("i")),
-    h("p", { class: "bandeja-titulo" }, "INSIRA UMA MÚSICA"),
-    h("p", { class: "bandeja-sub" }, "a IA separa em voz, bateria, baixo e outros"),
-    h("span", { class: "tecla primaria bandeja-botao", "aria-hidden": "true" }, "ESCOLHER ARQUIVO"),
-    h("p", { class: "bandeja-dica" }, "ou arraste pra cá · MP3 WAV FLAC OGG M4A"),
-    h("p", { class: "bandeja-privado" }, "▣ tudo roda no seu navegador, nada é enviado"),
+    h("div", { class: "envio-icone", "aria-hidden": "true" }, "♪"),
+    h("p", { class: "envio-titulo" }, "Arraste uma música pra cá"),
+    h("p", { class: "envio-sub" }, "A IA separa em voz, bateria, baixo e outros instrumentos"),
+    h("span", { class: "botao primario" }, "Escolher arquivo"),
+    h("p", { class: "envio-privado" }, "MP3, WAV, FLAC, OGG, M4A · tudo roda no seu navegador, nada é enviado pra servidor"),
     entrada,
   );
-  return el;
 }
 
 /** Arrastar e soltar na página inteira, com destaque enquanto arrasta. */

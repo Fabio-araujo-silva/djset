@@ -20,27 +20,26 @@ const quando = (ms: number) => {
 
 export function criarHistorico(aoAbrir: (f: FaixaListada) => void): Historico {
   const lista = h("ol", { class: "hist-lista" });
-  const vazio = h("p", { class: "hist-vazio" }, "Nenhuma faixa separada ainda. As que você separar aparecem aqui, com BPM e tom.");
+  const vazio = h("p", { class: "hist-vazio" }, "Nenhuma música separada ainda. As que você separar aparecem aqui, com BPM e tom.");
   const contagem = h("span", { class: "hist-contagem" });
   const el = h(
     "section",
-    { class: "historico rebaixo", "aria-label": "Histórico de faixas" },
-    h("p", { class: "etiqueta" }, "HISTÓRICO ", contagem),
+    { class: "biblioteca-lista", "aria-label": "Suas músicas" },
+    h("h2", null, "Suas músicas", contagem),
     h(
       "div",
       { class: "hist-cabeca", "aria-hidden": "true" },
-      h("span", null, "FAIXA"),
+      h("span", null, "Título"),
       h("span", null, "BPM"),
-      h("span", null, "TOM"),
-      h("span", null, "DURAÇÃO"),
-      h("span", null, "QUANDO"),
+      h("span", null, "Tom"),
+      h("span", null, "Duração"),
+      h("span", null, "Data"),
     ),
     lista,
     vazio,
   );
 
   const linha = (f: FaixaListada) => {
-    const nome = f.nome + (f.trecho ? ` · trecho ${tempo(f.trecho.ini, false)}-${tempo(f.trecho.fim, false)}` : "");
     const abrir = h(
       "button",
       {
@@ -50,7 +49,13 @@ export function criarHistorico(aoAbrir: (f: FaixaListada) => void): Historico {
           : "Os stems dessa saíram pra liberar espaço: abra o arquivo de novo pra separar",
         onclick: () => aoAbrir(f),
       },
-      h("span", { class: "hist-nome" }, h("i", { "aria-hidden": "true" }, f.temStems ? "▶" : "○"), nome),
+      h(
+        "span",
+        { class: "hist-nome" },
+        h("span", { class: "hist-capa", "aria-hidden": "true" }, f.temStems ? "▶" : "♪"),
+        h("span", { class: "hist-nome-texto" }, f.nome),
+        f.trecho && h("span", { class: "hist-trecho" }, `trecho ${tempo(f.trecho.ini, false)}–${tempo(f.trecho.fim, false)}`),
+      ),
       h("span", { class: "hist-bpm" }, f.bpm ? f.bpm.toFixed(1) : "--"),
       h("span", { class: "hist-tom", title: f.tom?.nome ?? "" }, f.tom ? `${f.tom.camelot} ${f.tom.curto}` : "--"),
       h("span", { class: "hist-dur" }, tempo(f.duracao, false)),
@@ -59,9 +64,9 @@ export function criarHistorico(aoAbrir: (f: FaixaListada) => void): Historico {
     const apagar = h(
       "button",
       {
-        class: "hist-apagar",
-        title: "Tirar do histórico",
-        "aria-label": `Tirar ${f.nome} do histórico`,
+        class: "hist-apagar icone-botao",
+        title: "Tirar da biblioteca",
+        "aria-label": `Tirar ${f.nome} da biblioteca`,
         onclick: async () => {
           await apagarFaixa(f.chave);
           await atualizar();
@@ -77,7 +82,7 @@ export function criarHistorico(aoAbrir: (f: FaixaListada) => void): Historico {
     lista.replaceChildren(...faixas.map(linha));
     vazio.hidden = faixas.length > 0;
     el.toggleAttribute("data-vazio", faixas.length === 0);
-    contagem.textContent = faixas.length ? `(${faixas.length})` : "";
+    contagem.textContent = faixas.length ? String(faixas.length) : "";
   }
   void atualizar();
   return { el, atualizar };
