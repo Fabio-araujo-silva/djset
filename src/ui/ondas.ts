@@ -2,12 +2,12 @@ import { calcularPicos, picoAbsoluto, type Picos } from "../audio/analise/picos"
 import { h } from "./dom";
 
 /**
- * Faixas de forma de onda (uma por pista), desenhadas num canvas com
- * metade da resolução e ampliadas com `image-rendering: pixelated`: cada
- * "pixel" vira um bloco 2x2, com cara de 32 bits e metade do trabalho.
+ * Trilhas de forma de onda (uma por pista) num canvas só. À esquerda de
+ * cada trilha fica a coluna de controles, que quem usa o componente monta
+ * (`criarRotulo`): nome, mudo, solo, volume...
  *
  * O desenho só refaz quando muda dado, tamanho ou mute; a cabeça de
- * leitura é um div movido por transform a cada quadro.
+ * leitura é um div movido por transform a cada quadro (barato sem GPU).
  */
 export interface PistaOnda {
   id: string;
@@ -16,7 +16,7 @@ export interface PistaOnda {
   canais: Float32Array[];
 }
 
-const ESCALA = 2; // pixels de tela por pixel do canvas
+const ESCALA = 1; // pixels de tela por pixel do canvas
 const ARRASTO_MIN = 6; // px até um arrasto virar seleção de loop
 
 function resolverCor(cor: string): string {
@@ -39,11 +39,13 @@ export class Ondas {
   private loop: { ini: number; fim: number } | null = null;
   private batida: { bpm: number; fase: number } | null = null;
   private colunas = 0;
+  private ultimoT = 0;
 
   aoBuscar?: (t: number) => void;
   aoLoop?: (loop: { ini: number; fim: number } | null) => void;
 
-  constructor() {
+  /** @param criarRotulo monta a célula de controles à esquerda de cada trilha */
+  constructor(private readonly criarRotulo?: (p: PistaOnda) => HTMLElement) {
     this.canvas = h("canvas", { class: "ondas-canvas", "aria-hidden": "true" });
     this.grade = h("canvas", { class: "ondas-grade", "aria-hidden": "true" });
     this.g = this.canvas.getContext("2d", { alpha: false })!;
@@ -74,8 +76,10 @@ export class Ondas {
     this.duracao = pistas[0] ? pistas[0].canais[0].length / taxa : 0;
     this.el.setAttribute("aria-valuemax", String(Math.round(this.duracao)));
     this.rotulos.replaceChildren(
-      ...pistas.map((p) =>
-        h("div", { class: "ondas-rotulo", style: { "--cor": p.cor } as unknown as Partial<CSSStyleDeclaration> }, p.rotulo),
+      ...pistas.map(
+        (p) =>
+          this.criarRotulo?.(p) ??
+          h("div", { class: "ondas-rotulo", style: { "--cor": p.cor } as unknown as Partial<CSSStyleDeclaration> }, p.rotulo),
       ),
     );
     this.el.style.setProperty("--pistas", String(Math.max(1, pistas.length)));
@@ -104,6 +108,7 @@ export class Ondas {
   }
 
   posicionar(t: number) {
+    this.ultimoT = t;
     const w = this.canvas.clientWidth;
     const x = this.duracao > 0 ? (t / this.duracao) * w : 0;
     this.cabeca.style.transform = `translateX(${Math.round(x)}px)`;
@@ -139,6 +144,7 @@ export class Ondas {
     this.desenhar();
     this.desenharGrade();
     this.posicionarLoop();
+    this.posicionar(this.ultimoT); // a cabeça é em px: acompanha a largura nova
   }
 
   private calcularPicos() {
@@ -154,13 +160,15 @@ export class Ondas {
     const { g, canvas } = this;
     const W = canvas.width;
     const H = canvas.height;
-    g.fillStyle = resolverCor("var(--chassi-0)");
+    g.fillStyle = resolverCor("var(--trilha-fundo)");
     g.fillRect(0, 0, W, H);
     if (!this.pistas.length) return;
 
     const n = this.pistas.length;
     const alturaPista = H / n;
-    const apagado = resolverCor("var(--chassi-4)");
+    const apagado = resolverCor("var(--trilha-apagada)");
+    const divisoria = resolverCor("var(--bg)");
+    const zero = resolverCor("var(--trilha-zero)");
     // escala comum, pra comparar o volume real dos stems entre si
     const picoGeral = Math.max(1e-6, ...[...this.picos.values()].map((v) => v.pico));
 
@@ -169,17 +177,18 @@ export class Ondas {
       if (!dados) return;
       const topo = Math.round(i * alturaPista);
       const alt = Math.round((i + 1) * alturaPista) - topo;
-      const meio = topo + Math.floor(alt / 2);
-      const meia = Math.max(1, Math.floor(alt / 2) - 1);
+      const respiro = i > 0 ? 6 : 0;
+      const meio = topo + respiro + Math.floor((alt - respiro) / 2);
+      const meia = Math.max(1, Math.floor((alt - respiro) / 2) - 6);
       const cor = this.audiveis[pista.id] === false ? apagado : resolverCor(pista.cor);
 
-      // divisória entre pistas
+      // divisória entre trilhas (respiro de 6 px, da cor do fundo)
       if (i > 0) {
-        g.fillStyle = resolverCor("var(--chassi-2)");
-        g.fillRect(0, topo, W, 1);
+        g.fillStyle = divisoria;
+        g.fillRect(0, topo, W, 6);
       }
       // linha do zero
-      g.fillStyle = resolverCor("var(--chassi-3)");
+      g.fillStyle = zero;
       g.fillRect(0, meio, W, 1);
 
       const { min, max, rms } = dados.p;
@@ -208,7 +217,7 @@ export class Ondas {
     const pxPorBatida = (periodo / this.duracao) * W;
     // batidas muito juntas viram ruído: mostra só os compassos
     const soCompasso = pxPorBatida < 3;
-    g.fillStyle = resolverCor("var(--serigrafia-fraca)");
+    g.fillStyle = resolverCor("var(--texto-3)");
     let k = 0;
     for (let t = this.batida.fase; t < this.duracao; t += periodo, k++) {
       const compasso = k % 4 === 0;
