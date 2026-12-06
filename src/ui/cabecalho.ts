@@ -14,7 +14,7 @@ function led(rotulo: string, dica: string) {
   };
 }
 
-export function criarCabecalho(aoAjuda: () => void): HTMLElement {
+export function criarCabecalho(aoAjuda: () => void, aoHistorico: () => void): HTMLElement {
   const ledModelo = led("MODELO IA", "Modelo de IA ainda não carregado");
   const ledThreads = led("MULTI-CORE", "");
   const ledArquivo = led("DISCO", "Nenhuma música carregada");
@@ -56,6 +56,7 @@ export function criarCabecalho(aoAjuda: () => void): HTMLElement {
     h("h1", { class: "logo" }, "djset", h("span", { class: "selo" }, "32-BIT")),
     h("span", { class: "slogan" }, "SEPARADOR DE STEMS"),
     h("div", { class: "leds" }, ledModelo.el, ledThreads.el, ledArquivo.el),
+    h("button", { class: "botao-historico tecla", title: "Faixas já separadas, com BPM e tom", onclick: aoHistorico }, "HISTÓRICO"),
     h("button", { class: "botao-ajuda", title: "Atalhos e ajuda (?)", "aria-label": "Ajuda", onclick: aoAjuda }, "?"),
   );
 }

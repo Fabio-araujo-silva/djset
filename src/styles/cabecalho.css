@@ -97,3 +97,13 @@
   .leds { gap: var(--g2); }
   .led span { display: none; }
 }
+
+.botao-historico {
+  font-size: 10px;
+  padding: 6px 10px 5px;
+}
+@media (max-width: 700px) {
+  .botao-historico {
+    display: none;
+  }
+}
