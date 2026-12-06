@@ -70,6 +70,32 @@
   align-items: stretch;
 }
 
+/*
+ * Fases do aparelho (data-fase no chassi): mostra só o que serve agora.
+ *   vazio      bandeja grande, nada mais (o histórico fica logo abaixo)
+ *   pronto     visor, onda, separador e transporte
+ *   separando  idem, com a barra de progresso
+ *   separado   tudo, com a mesa de stems no meio
+ */
+.chassi[data-fase="vazio"] {
+  height: auto;
+  min-height: 0;
+  grid-template-rows: auto minmax(300px, 52vh);
+  margin-bottom: var(--g3);
+}
+.chassi[data-fase="vazio"] > .visor,
+.chassi[data-fase="vazio"] > .painel-inferior {
+  display: none;
+}
+.chassi[data-fase="pronto"] .painel-inferior > .mesa,
+.chassi[data-fase="separando"] .painel-inferior > .mesa {
+  display: none;
+}
+.chassi[data-fase="pronto"] .painel-inferior,
+.chassi[data-fase="separando"] .painel-inferior {
+  grid-template-columns: 1fr 1fr;
+}
+
 @media (max-width: 1100px) {
   .chassi {
     height: auto;

@@ -92,21 +92,31 @@ export function iniciarApp(raiz: HTMLElement) {
     aoExportar: (pacote) => void exportarPacote(pacote),
   });
 
-  raiz.append(
-    h(
-      "main",
-      { class: "chassi" },
+  const chassi = h(
+    "main",
+    { class: "chassi", "data-fase": "vazio" },
       h("span", { class: "parafusos", "aria-hidden": "true" }),
-      criarCabecalho(ajuda.abrir),
-      visor.el,
-      areaOndas,
+    criarCabecalho(ajuda.abrir, () => historico.el.scrollIntoView({ behavior: "smooth" })),
+    visor.el,
+    areaOndas,
       h("div", { class: "painel-inferior" }, separador, mesa.el, transporte),
-    ),
+  );
+  raiz.append(
+    chassi,
     h("div", { class: "gaveta", id: "historico" }, historico.el),
     ajuda.el,
     elementoAviso(),
   );
   ligarArrastar(document.body, (f) => void abrirArquivo(f));
+
+  // O aparelho mostra só o que serve agora: sem música, a bandeja e o
+  // histórico; com música, o separador e o transporte; separada, a mesa.
+  estado.observar(
+    (s) => (s.audio ? (s.stems ? "separado" : s.fase === "separando" ? "separando" : "pronto") : "vazio"),
+    (fase) => {
+      chassi.dataset.fase = fase;
+    },
+  );
 
   ondas.aoBuscar = (t) => {
     player.buscar(t);
