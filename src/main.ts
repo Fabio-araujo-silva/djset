@@ -11,6 +11,7 @@ import "./styles/mesa.css";
 import "./styles/separador.css";
 import "./styles/transporte.css";
 import "./styles/janela.css";
+import "./styles/historico.css";
 import { iniciarApp } from "./app";
 import { registrarServiceWorker } from "./registrar-sw";
 import { estado } from "./estado/app";

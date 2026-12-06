@@ -1,13 +1,13 @@
 import { detectarBpm } from "./audio/analise/bpm";
 import { detectarTom } from "./audio/analise/tom";
 import { decodificarArquivo, lerArquivo } from "./audio/decodificar";
-import { baixar, exportar } from "./audio/exportar";
+import { baixar, exportar, somarStems } from "./audio/exportar";
 import { loopEmBatidas } from "./audio/grade";
 import { aplicarPreset, ganhosEfetivos, type CanalMesa, type Preset } from "./audio/mixagem";
 import { Player } from "./audio/player";
-import { type EstadoModelo, estado, mesaInicial, STEMS } from "./estado/app";
+import { type Arquivo, type EstadoModelo, estado, mesaInicial, STEMS } from "./estado/app";
 import { lerPreferencias } from "./estado/preferencias";
-import { buscarNoHistorico, chaveDoArquivo, salvarNoHistorico } from "./estado/historico";
+import { atualizarFaixa, buscarNoHistorico, chaveDoArquivo, type FaixaListada, salvarNoHistorico } from "./estado/historico";
 import { modeloEmCache } from "./separation/carregador";
 import { ClienteSeparacao } from "./separation/cliente";
 import { encaixarTrecho, fatiarTrecho, recortarTrecho, rotuloTrecho } from "./audio/trecho";
@@ -16,6 +16,7 @@ import { avisar, elementoAviso } from "./ui/aviso";
 import { criarBandeja, ligarArrastar } from "./ui/bandeja";
 import { criarCabecalho } from "./ui/cabecalho";
 import { h, trocar } from "./ui/dom";
+import { criarHistorico } from "./ui/historico";
 import { semExtensao, tempo } from "./ui/formato";
 import { Mesa } from "./ui/mesa";
 import { Ondas } from "./ui/ondas";
@@ -78,6 +79,8 @@ export function iniciarApp(raiz: HTMLElement) {
     },
   });
 
+  const historico = criarHistorico((f) => void abrirDoHistorico(f));
+
   const transporte = criarTransporte({
     aoInicio: () => player.buscar(estado.get().loop?.ini ?? 0),
     aoTocar: () => alternarPlay(),
@@ -99,6 +102,7 @@ export function iniciarApp(raiz: HTMLElement) {
       areaOndas,
       h("div", { class: "painel-inferior" }, separador, mesa.el, transporte),
     ),
+    h("div", { class: "gaveta", id: "historico" }, historico.el),
     ajuda.el,
     elementoAviso(),
   );
@@ -115,15 +119,16 @@ export function iniciarApp(raiz: HTMLElement) {
   player.aoTerminar = () => estado.set({ tocando: false });
 
   // ---------- arquivo ----------
-  async function abrirArquivo(f: File) {
+  /** Zera a tela pra uma música nova. Devolve false se não dá agora. */
+  function comecarLeitura(nome: string): boolean {
     const s = estado.get();
-    if (s.fase === "lendo") return;
+    if (s.fase === "lendo") return false;
     if (s.fase === "separando" && separacaoAtual !== null) cliente.cancelar(separacaoAtual);
     player.parar();
     estado.set({
       fase: "lendo",
       erro: null,
-      mensagem: `LENDO ${f.name.toUpperCase()}...`,
+      mensagem: `LENDO ${nome.toUpperCase()}...`,
       tocando: false,
       stems: null,
       bpm: null,
@@ -132,33 +137,80 @@ export function iniciarApp(raiz: HTMLElement) {
       progresso: null,
       mesa: mesaInicial(),
     });
+    return true;
+  }
+
+  /** Põe a mixagem na tela e no player e analisa BPM e tom. */
+  async function carregarMix(arquivo: Arquivo, canais: Float32Array[]) {
+    estado.set({ arquivo, audio: { canais, taxa: TAXA }, mensagem: "ANALISANDO BPM E TOM..." });
+    trocar(areaOndas, ondas.el);
+    player.definirLoop(null);
+    player.carregar([{ id: "mix", canais }], TAXA);
+    ondas.definirPistas([{ id: "mix", rotulo: "MIX", cor: "var(--mix)", canais }], TAXA);
+    ondas.definirLoop(null);
+    ondas.posicionar(0);
+    visor.atualizarRelogio(0);
+
+    await respirar();
+    const bpm = detectarBpm(canais, TAXA);
+    await respirar();
+    const tom = detectarTom(canais, TAXA);
+    ondas.definirBatida(bpm);
+    estado.set({ bpm, tom });
+    return { bpm, tom };
+  }
+
+  function falhouLeitura(e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e);
+    estado.set({ fase: estado.get().audio ? "pronto" : "vazio", erro: msg });
+    avisar(msg, "erro", 6000);
+  }
+
+  async function abrirArquivo(f: File) {
+    if (!comecarLeitura(f.name)) return;
     try {
       const dados = await lerArquivo(f);
       const audio = await decodificarArquivo(dados, TAXA);
       bytesArquivo = dados;
-      estado.set({
-        arquivo: { nome: f.name, duracao: audio.duracao, taxaOriginal: audio.original.taxa, canaisOriginal: audio.original.canais },
-        audio: { canais: audio.canais, taxa: TAXA },
-        mensagem: "ANALISANDO BPM E TOM...",
-      });
-      trocar(areaOndas, ondas.el);
-      player.definirLoop(null);
-      player.carregar([{ id: "mix", canais: audio.canais }], TAXA);
-      ondas.definirPistas([{ id: "mix", rotulo: "MIX", cor: "var(--mix)", canais: audio.canais }], TAXA);
-      ondas.definirLoop(null);
-      ondas.posicionar(0);
-      visor.atualizarRelogio(0);
-
-      await respirar();
-      const bpm = detectarBpm(audio.canais, TAXA);
-      await respirar();
-      const tom = detectarTom(audio.canais, TAXA);
-      ondas.definirBatida(bpm);
-      estado.set({ fase: "pronto", bpm, tom, mensagem: "PRONTO. APERTE SEPARAR." });
+      const arquivo = { nome: f.name, duracao: audio.duracao, taxaOriginal: audio.original.taxa, canaisOriginal: audio.original.canais };
+      await carregarMix(arquivo, audio.canais);
+      estado.set({ fase: "pronto", mensagem: "PRONTO. APERTE SEPARAR." });
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      estado.set({ fase: estado.get().audio ? "pronto" : "vazio", erro: msg });
-      avisar(msg, "erro", 6000);
+      falhouLeitura(e);
+    }
+  }
+
+  /** Reabre uma faixa do histórico: os stems voltam sem rodar a IA. */
+  async function abrirDoHistorico(f: FaixaListada) {
+    if (!f.temStems) {
+      avisar("OS STEMS DESSA SAÍRAM PRA LIBERAR ESPAÇO. ABRA O ARQUIVO DE NOVO PRA SEPARAR.", "info", 7000);
+      return;
+    }
+    if (estado.get().fase === "separando") {
+      avisar("ESPERE A SEPARAÇÃO TERMINAR (OU CANCELE) PRA ABRIR OUTRA.", "info", 5000);
+      return;
+    }
+    if (!comecarLeitura(f.nome)) return;
+    try {
+      const salvo = await buscarNoHistorico(f.chave);
+      if (!salvo) throw new Error("não achei os stems dessa faixa no navegador");
+      bytesArquivo = null; // sem o arquivo original: refazer separa a própria mixagem
+      const mix = somarStems({ fontes: salvo.fontes, saidas: salvo.saidas, taxa: salvo.taxa }, salvo.fontes);
+      const arquivo = { nome: f.nome, duracao: mix[0].length / TAXA, taxaOriginal: TAXA, canaisOriginal: mix.length };
+      const { bpm, tom } = await carregarMix(arquivo, mix);
+      if (f.bpm === null || f.tom === null) {
+        // separação antiga, de antes da ficha ter BPM e tom: completa agora
+        void atualizarFaixa(f.chave, {
+          bpm: bpm.bpm > 0 ? bpm.bpm : null,
+          tom: tom ? { camelot: tom.camelot, curto: tom.curto, nome: tom.nome } : null,
+        });
+      }
+      receberStems(salvo.fontes, salvo.saidas, salvo.segundos, f.trecho);
+      estado.set({ mensagem: "ABERTA DO HISTÓRICO. BOA MIXAGEM!" });
+      void historico.atualizar();
+      window.scrollTo({ top: 0 });
+    } catch (e) {
+      falhouLeitura(e);
     }
   }
 
@@ -242,16 +294,20 @@ export function iniciarApp(raiz: HTMLElement) {
       const r = await tarefa.resultado;
       const saidas = recorte ? encaixarTrecho(r.saidas, recorte, total, TAXA) : r.saidas;
       receberStems(r.fontes, saidas, r.segundos, trecho);
-      if (chave && estado.get().arquivo) {
+      const agora = estado.get();
+      if (chave && agora.arquivo) {
         void salvarNoHistorico({
           chave,
-          nome: estado.get().arquivo!.nome,
+          nome: agora.arquivo.nome,
           fontes: r.fontes,
           taxa: TAXA,
           amostras: saidas[0][0].length,
           segundos: r.segundos,
           saidas,
-        });
+          duracao: agora.arquivo.duracao,
+          bpm: agora.bpm && agora.bpm.bpm > 0 ? agora.bpm.bpm : null,
+          tom: agora.tom ? { camelot: agora.tom.camelot, curto: agora.tom.curto, nome: agora.tom.nome } : null,
+        }).then(() => historico.atualizar());
       }
     } catch (e) {
       const cancelado = e instanceof DOMException && e.name === "AbortError";
