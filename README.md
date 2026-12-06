@@ -27,17 +27,18 @@ servidor, não tem conta, e depois da primeira visita funciona offline.
 - **Separação por IA** com o **HTDemucs (Demucs v4, Meta)**, o modelo
   aberto de referência em separação de fontes musicais, rodando no navegador
   com ONNX Runtime Web (WebAssembly, multi-thread).
-- **Modo rápido** por algoritmos clássicos (HPSS por mediana + extração do
-  canal central): sai em segundos, bom pra pré-escuta.
 - **Mesa de stems**: fader em dB, mute, solo e VU por stem; presets de um
   toque (acapella, instrumental, batida, sem bateria).
 - **Análise de pista**: BPM com precisão de centésimos (e ½/×2 pra corrigir
   oitava) e tom na **roda Camelot** (8A, 11B...) pra mixagem harmônica.
 - **Auto-loop** de 1, 4, 8 e 16 tempos encaixado na grade de batidas, ou
   arraste na onda pra um loop livre.
-- **Exportação** em WAV 16 bits (com dither), 24 bits ou 32 bits float:
+- **Um método só**: a IA. Sem escolher motor nem qualidade, é soltar a
+  música e apertar SEPARAR.
+- **Exportação** em **WAV** (24 bits, sem perda) ou **MP3** (320 kbps):
   stem por stem, acapella, instrumental ou tudo num .zip.
-- **Histórico**: reabrir uma música já separada carrega na hora.
+- **Histórico** das faixas já feitas, com **BPM e tom** de cada uma: as
+  últimas reabrem na hora, sem rodar a IA de novo.
 - Atalhos de teclado de DJ (aperte `?` no app).
 
 ## Como funciona
@@ -76,8 +77,8 @@ Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 
 A IA processa a música em segmentos de 7,8 s. Numa CPU de notebook comum
 (i3 de 10ª geração, 4 threads) leva **cerca de 3,5x a duração da música**:
-uns 14 minutos para uma faixa de 4 minutos (medido no Chrome: 17 a 20 s por segmento de 7,8 s). Em CPUs mais fortes cai bem. A
-sobreposição "econômica" corta ~15% do tempo; o modo rápido leva segundos.
+uns 14 minutos para uma faixa de 4 minutos (medido no Chrome: 17 a 20 s por segmento de 7,8 s). Em CPUs mais fortes cai bem. Pra
+acelerar, marque um loop e separe **só o trecho**.
 
 ### Pra testar sem música sua
 
@@ -125,9 +126,8 @@ src/
   dsp/            FFT, STFT/iSTFT compatíveis com o torch, mediana deslizante
   separation/
     demucs/       spec do HTDemucs, fatias, normalização, laço, sessão ONNX
-    classico/     modo rápido (HPSS + canal central)
     worker.ts     roda a separação fora da thread da interface
-  audio/          decodificação, player, mesa, WAV, ZIP, exportação
+  audio/          decodificação, player, mesa, WAV, MP3, ZIP, exportação
     analise/      BPM, tom (Camelot), picos da onda
   estado/         store, estado do app, histórico (IndexedDB), preferências
   ui/             componentes (visor, ondas, mesa, transporte...)
@@ -142,8 +142,7 @@ public/models/    o HTDemucs em ONNX + pesos fp16
 - **Demucs / HTDemucs**: Simon Rouard, Francisco Massa e Alexandre Défossez,
   *Hybrid Transformers for Music Source Separation* (ICASSP 2023). Meta, MIT.
 - **ONNX Runtime Web**: Microsoft, MIT.
-- **HPSS**: Derry Fitzgerald, *Harmonic/Percussive Separation using Median
-  Filtering* (DAFx 2010).
+- **LAME** (MP3), via wasm-media-encoders. LGPL / MIT.
 - **Perfis de tonalidade**: Krumhansl e Kessler (1982).
 - Fontes **Silkscreen** (Jason Kottke) e **VT323** (Peter Hull), OFL 1.1.
 

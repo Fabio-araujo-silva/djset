@@ -8,7 +8,8 @@ coisa mora no código.
 A pedido do projeto, nada de servidor: o áudio nunca sai da máquina, não há
 custo de GPU, e a página estática pode ser hospedada em qualquer lugar. O
 preço é velocidade. A IA roda na CPU via WebAssembly, e numa máquina modesta
-leva alguns minutos por música. Por isso existem o modo rápido e o histórico.
+leva alguns minutos por música. Por isso existem o histórico e a separação
+só do trecho do loop.
 
 ## O modelo: HTDemucs
 
@@ -80,18 +81,27 @@ A separação roda num Web Worker (`src/separation/worker.ts`), então a tela
 segue respondendo e a música continua tocando enquanto a IA trabalha. O
 cancelamento vale ao fim do segmento em andamento.
 
-## Modo rápido (`src/separation/classico`)
+## Um método só
 
-Sem rede neural, em uma STFT de 4096 pontos:
+Já houve três motores (IA, um Spleeter "leve" e um modo clássico por HPSS).
+Ficou só a IA: menos escolha, menos código, e a melhor voz. Quem tem pressa
+separa só o trecho do loop.
 
-- **HPSS** (Fitzgerald, 2010): mediana ao longo do tempo realça o que é
-  sustentado (harmônico); ao longo da frequência, o que é ataque
-  (percussão). Viram máscaras de Wiener.
-- **Canal central**: em cada bin, Re(L·R*) normalizado diz quão "no meio"
-  do estéreo está o som. A voz principal quase sempre está no centro.
-- **Crossover**: a parte harmônica abaixo de ~120 Hz vai pro baixo.
+## Exportação (`src/audio/exportar.ts`, `wav.ts`, `mp3.ts`)
 
-As quatro máscaras somam 1, então somar os stems devolve a música.
+Dois formatos: **WAV 24 bits** (sem perda) e **MP3 320 kbps CBR**, pelo
+LAME compilado em WebAssembly (`wasm-media-encoders`, ~66 KB gzip, baixado
+só na primeira exportação em MP3). O MP3 é codificado em blocos de
+147 456 amostras, cedendo a vez pra tela entre eles. Nos dois, se o pico
+passar de 0 dBFS o arquivo inteiro desce de ganho (nada de limitador).
+
+## Histórico (`src/estado/historico.ts`)
+
+IndexedDB com duas lojas de mesma chave (SHA-256 do arquivo + sobreposição
++ trecho): `faixas` guarda a ficha (nome, duração, BPM, tom, quando) das
+últimas 60, e `separacoes` guarda os stems em float16 das últimas 4 (~170 MB
+por música de 4 min). Reabrir uma faixa da lista soma os stems pra refazer
+a mixagem e recalcula BPM e tom.
 
 ## Análise
 
