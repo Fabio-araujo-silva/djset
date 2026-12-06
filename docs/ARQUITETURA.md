@@ -87,6 +87,24 @@ Já houve três motores (IA, um Spleeter "leve" e um modo clássico por HPSS).
 Ficou só a IA: menos escolha, menos código, e a melhor voz. Quem tem pressa
 separa só o trecho do loop.
 
+## Experimento: limpar mais a acapella (descartado)
+
+Pedido de uma DJ: a acapella saía "com instrumento". Dois truques baratos
+foram medidos com `tools/medir_acapella.py` em 16 trechos de 7 s do
+MUSDB18 (test), que vêm com a voz isolada de gabarito:
+
+| variante | SDR da voz | SIR (vazamento) |
+|---|---|---|
+| htdemucs puro | 8,90 dB | 20,6 dB |
+| + máscara de Wiener (\|S\|², STFT 4096) | 8,22 dB | 20,2 dB |
+| segundo passe da IA na voz | 8,88 dB | 20,6 dB |
+| segundo passe + Wiener | 8,90 dB | 20,7 dB |
+
+Nenhum ajuda: a voz do Demucs já sai no limite do modelo. A acapella
+"suja" vinha dos motores LEVE (Spleeter) e RÁPIDO (HPSS), que vazavam bem
+mais; por isso ficou só a IA. Ir além exige um modelo maior (RoFormer),
+pesado demais pra CPU de navegador hoje.
+
 ## Exportação (`src/audio/exportar.ts`, `wav.ts`, `mp3.ts`)
 
 Dois formatos: **WAV 24 bits** (sem perda) e **MP3 320 kbps CBR**, pelo
