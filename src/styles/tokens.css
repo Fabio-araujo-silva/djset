@@ -1,55 +1,48 @@
 /*
- * Paleta "32 bits": deck de DJ de 1998, chassi de plástico grafite,
- * visor LCD âmbar e uma cor saturada por stem. Tudo em bisel duro
- * (sombras sem blur), que é barato de pintar mesmo sem GPU.
+ * Tema do djset: estúdio escuro, no estilo dos apps de separação de stems
+ * (biblioteca, trilhas por stem, player fixo embaixo). Uma cor por stem e
+ * o laranja do djset como destaque. Sem blur nem sombra difusa grande:
+ * barato de pintar mesmo sem aceleração de GPU.
  */
 :root {
-  /* chassi */
-  --chassi-0: #16151b;
-  --chassi-1: #211f28;
-  --chassi-2: #2a2833;
-  --chassi-3: #363341;
-  --chassi-4: #4a4658;
-  --luz: #8a85a0;
-  --sombra: #0b0a0e;
+  color-scheme: dark;
 
-  /* texto serigrafado no plástico */
-  --serigrafia: #c9c4dc;
-  --serigrafia-fraca: #7d7891;
+  --bg: #0f1013;
+  --painel: #17181c;
+  --painel-2: #1e2025;
+  --painel-3: #272930;
+  --borda: #2c2e35;
+  --borda-forte: #3a3d46;
 
-  /* visor LCD âmbar */
-  --lcd-fundo: #1a1006;
-  --lcd-apagado: #3a2510;
-  --lcd: #ffa733;
-  --lcd-forte: #ffd28a;
+  --texto: #ecedf1;
+  --texto-2: #a4a7b1;
+  --texto-3: #6e717c;
+
+  --acento: #ffad3b;
+  --acento-forte: #ffc46e;
+  --acento-texto: #1c1204;
+  --acento-fundo: rgba(255, 173, 59, 0.12);
+
+  --perigo: #ff5d5d;
+  --ok: #3ddc84;
 
   /* stems */
-  --voz: #ff5fa2;
-  --bateria: #ffe14d;
-  --baixo: #4fd8ff;
-  --outros: #8cff5a;
-  --mix: #e8e4f4;
+  --voz: #ff6aa6;
+  --bateria: #ffd84a;
+  --baixo: #4fc3ff;
+  --outros: #7fe06b;
+  --mix: #c9cbd3;
 
-  /* estados */
-  --perigo: #ff4d4d;
-  --ok: #5cff8a;
-  --led-off: #2b1717;
+  /* trilhas */
+  --trilha-fundo: #15161a;
+  --trilha-zero: #24262c;
+  --trilha-apagada: #34363d;
 
-  /* bisel: claro em cima/esquerda, escuro embaixo/direita */
-  --bisel-alto: inset 2px 2px 0 var(--luz), inset -2px -2px 0 var(--sombra);
-  --bisel-fundo: inset 2px 2px 0 var(--sombra), inset -2px -2px 0 var(--chassi-4);
-  --sombra-dura: 4px 4px 0 var(--sombra);
+  --raio: 10px;
+  --raio-p: 6px;
+  --fonte: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
 
-  /* tipografia */
-  --fonte-rotulo: "Silkscreen", ui-monospace, monospace;
-  --fonte-lcd: "VT323", ui-monospace, monospace;
-
-  /* grade de 4px: tudo alinhado ao "pixel grande" */
-  --px: 4px;
-  --g1: calc(var(--px) * 1);
-  --g2: calc(var(--px) * 2);
-  --g3: calc(var(--px) * 3);
-  --g4: calc(var(--px) * 4);
-  --g6: calc(var(--px) * 6);
-  --g8: calc(var(--px) * 8);
+  --lateral: 232px;
+  --player: 76px;
 }

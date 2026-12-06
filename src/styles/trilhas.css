@@ -1,0 +1,281 @@
+/* ---------- presets ---------- */
+.trilhas-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.trilhas-barra[hidden] {
+  display: none;
+}
+.trilhas-barra .rotulo {
+  margin-right: 4px;
+  color: var(--texto-3);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ---------- trilhas: controles à esquerda, onda à direita ---------- */
+.ondas {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  height: calc(var(--pistas, 1) * 88px + 10px);
+  border-radius: var(--raio);
+  overflow: hidden;
+  background: var(--bg);
+}
+.ondas-rotulos {
+  display: grid;
+  grid-template-rows: repeat(var(--pistas, 1), 1fr);
+  padding-top: 10px; /* alinha com a área, abaixo da régua de batidas */
+}
+.ondas-area {
+  position: relative;
+  display: grid;
+  grid-template-rows: 10px 1fr;
+  cursor: crosshair;
+  touch-action: none;
+  overflow: hidden;
+}
+.ondas-grade {
+  width: 100%;
+  height: 6px;
+  align-self: start;
+}
+.ondas-canvas {
+  position: absolute;
+  inset: 10px 0 0 0;
+  width: 100%;
+  height: calc(100% - 10px);
+  display: block;
+  border-radius: 0 var(--raio-p) var(--raio-p) 0;
+}
+.ondas-cabeca {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  background: var(--texto);
+  pointer-events: none;
+  will-change: transform;
+}
+.ondas-cabeca::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--texto);
+}
+.ondas-loop {
+  position: absolute;
+  top: 10px;
+  bottom: 0;
+  background: var(--acento-fundo);
+  box-shadow: inset 2px 0 0 var(--acento), inset -2px 0 0 var(--acento);
+  pointer-events: none;
+}
+.ondas-loop[hidden] {
+  display: none;
+}
+
+/* rótulo simples (antes de separar: a trilha MIX) */
+.ondas-rotulo,
+.trilha {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0 12px 0 16px;
+  background: var(--painel);
+  border-radius: var(--raio-p) 0 0 var(--raio-p);
+}
+.ondas-rotulo + .ondas-rotulo,
+.trilha + .trilha {
+  margin-top: 6px;
+}
+.ondas-rotulo::before,
+.trilha::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--cor, var(--mix));
+}
+.ondas-rotulo {
+  font-weight: 600;
+}
+
+.trilha-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.trilha-nome {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.trilha-nome span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.trilha[data-mudo] .trilha-nome {
+  color: var(--texto-3);
+}
+.trilha-volume {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.trilha-db {
+  width: 40px;
+  color: var(--texto-3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* VU: uma barrinha embaixo do volume, escalada por transform */
+.trilha-vu {
+  position: absolute;
+  left: 16px;
+  right: 12px;
+  bottom: 8px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--painel-3);
+  overflow: hidden;
+}
+.trilha-vu i {
+  display: block;
+  height: 100%;
+  background: var(--cor);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+
+.trilha-botoes {
+  display: flex;
+  gap: 4px;
+}
+.ms {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-p);
+  background: transparent;
+  color: var(--texto-2);
+  font-size: 12px;
+  font-weight: 700;
+}
+.ms:hover:not(:disabled) {
+  color: var(--texto);
+  border-color: var(--texto-3);
+}
+.ms[data-tipo="m"][aria-pressed="true"] {
+  background: var(--perigo);
+  border-color: var(--perigo);
+  color: #2a0b0b;
+}
+.ms[data-tipo="s"][aria-pressed="true"] {
+  background: var(--acento);
+  border-color: var(--acento);
+  color: var(--acento-texto);
+}
+.ms:disabled {
+  opacity: 0.4;
+}
+
+/* slider de volume */
+.volume {
+  flex: 1;
+  min-width: 0;
+  height: 18px;
+  margin: 0;
+  background: transparent;
+  accent-color: var(--cor, var(--acento));
+  -webkit-appearance: none;
+  appearance: none;
+}
+.volume::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--painel-3);
+}
+.volume::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--texto);
+  border: 0;
+}
+.volume::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--painel-3);
+}
+.volume::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--texto);
+  border: 0;
+}
+
+@media (max-width: 820px) {
+  .ondas {
+    grid-template-columns: 136px 1fr;
+    height: calc(var(--pistas, 1) * 100px + 10px);
+  }
+  /* coluna estreita: nome, depois M/S/baixar, depois o volume */
+  .trilha {
+    display: grid;
+    grid-template-columns: 1fr;
+    align-content: center;
+    gap: 6px;
+    padding: 0 8px 0 12px;
+  }
+  .trilha-info {
+    display: contents;
+  }
+  .trilha-nome {
+    order: 1;
+    font-size: 13px;
+  }
+  .trilha-botoes {
+    order: 2;
+  }
+  .trilha-volume {
+    order: 3;
+  }
+  .trilha-db {
+    display: none;
+  }
+  .ms {
+    width: 26px;
+    height: 26px;
+  }
+  .trilha-botoes .icone-botao {
+    width: 26px;
+    height: 26px;
+  }
+  .trilha-vu {
+    bottom: 5px;
+  }
+}

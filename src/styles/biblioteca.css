@@ -1,0 +1,191 @@
+/* ---------- área de envio ---------- */
+.envio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 220px;
+  padding: 32px 20px;
+  border: 1.5px dashed var(--borda-forte);
+  border-radius: var(--raio);
+  background: var(--painel);
+  text-align: center;
+  cursor: pointer;
+}
+.envio:hover {
+  border-color: var(--texto-3);
+  background: var(--painel-2);
+}
+.envio p {
+  margin: 0;
+}
+.envio-icone {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--acento-fundo);
+  color: var(--acento);
+  font-size: 24px;
+}
+.envio-titulo {
+  font-size: 17px;
+  font-weight: 700;
+}
+.envio-sub {
+  color: var(--texto-2);
+}
+.envio .botao {
+  margin-top: 6px;
+  pointer-events: none;
+}
+.envio-privado {
+  font-size: 12px;
+  color: var(--texto-3);
+}
+
+/* ---------- tabela de músicas ---------- */
+.biblioteca-lista {
+  margin-top: 32px;
+}
+.biblioteca-lista h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.hist-contagem {
+  color: var(--texto-3);
+  font-weight: 500;
+  font-size: 13px;
+}
+
+.hist-cabeca,
+.hist-abrir {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 80px 100px 80px 120px;
+  gap: 16px;
+  align-items: center;
+}
+.hist-cabeca {
+  padding: 8px 58px 8px 16px;
+  border-bottom: 1px solid var(--borda);
+  color: var(--texto-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.hist-cabeca span:not(:first-child) {
+  text-align: right;
+}
+.biblioteca-lista[data-vazio] .hist-cabeca {
+  display: none;
+}
+
+.hist-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.hist-item {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--borda);
+}
+.hist-item:hover {
+  background: var(--painel);
+}
+.hist-abrir {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 16px;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  text-align: left;
+}
+.hist-nome {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  font-weight: 600;
+}
+.hist-nome-texto {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hist-capa {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--raio-p);
+  background: var(--painel-3);
+  color: var(--acento);
+  font-size: 13px;
+}
+.hist-item[data-stems="false"] .hist-capa {
+  color: var(--texto-3);
+}
+.hist-trecho {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--painel-3);
+  color: var(--texto-2);
+  font-size: 11px;
+  font-weight: 500;
+}
+.hist-bpm,
+.hist-tom,
+.hist-dur,
+.hist-quando {
+  text-align: right;
+  color: var(--texto-2);
+  font-variant-numeric: tabular-nums;
+}
+.hist-quando {
+  color: var(--texto-3);
+  font-size: 13px;
+}
+.hist-apagar {
+  flex: none;
+  margin-right: 10px;
+}
+.hist-vazio {
+  margin: 0;
+  padding: 20px 0;
+  color: var(--texto-3);
+}
+
+@media (max-width: 820px) {
+  .hist-cabeca {
+    display: none;
+  }
+  .hist-abrir {
+    grid-template-columns: auto auto auto 1fr;
+    gap: 2px 12px;
+    padding: 10px 6px;
+  }
+  .hist-nome {
+    grid-column: 1 / -1;
+  }
+  .hist-bpm,
+  .hist-tom,
+  .hist-dur {
+    text-align: left;
+    font-size: 13px;
+  }
+  .hist-quando {
+    font-size: 12px;
+  }
+}

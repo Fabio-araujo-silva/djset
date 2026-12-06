@@ -1,0 +1,107 @@
+/* ---------- player fixo embaixo ---------- */
+.barra-player {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  height: var(--player);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  padding: 0 24px;
+  background: var(--painel);
+  border-top: 1px solid var(--borda);
+}
+.barra-player[hidden] {
+  display: none;
+}
+
+.bp-faixa {
+  min-width: 0;
+}
+.bp-nome {
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bp-sub {
+  color: var(--texto-3);
+  font-size: 12px;
+}
+
+.bp-centro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.bp-controles {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bp-play {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--texto);
+  color: var(--bg);
+  font-size: 15px;
+}
+.bp-play:hover:not(:disabled) {
+  background: #fff;
+}
+.bp-linha {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  font-size: 12px;
+  color: var(--texto-3);
+  font-variant-numeric: tabular-nums;
+}
+.bp-linha .volume {
+  --cor: var(--acento);
+}
+
+.bp-direita {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.bp-direita .rotulo {
+  margin-right: 2px;
+  color: var(--texto-3);
+  font-size: 12px;
+  font-weight: 600;
+}
+.bp-direita .chip {
+  min-width: 34px;
+  padding: 0 8px;
+}
+
+@media (max-width: 820px) {
+  :root {
+    --player: 112px;
+  }
+  .barra-player {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto;
+    gap: 6px;
+    padding: 8px 12px;
+  }
+  .bp-faixa {
+    display: none;
+  }
+  .bp-direita {
+    justify-content: center;
+  }
+}
