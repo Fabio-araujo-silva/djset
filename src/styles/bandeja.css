@@ -27,6 +27,15 @@
   color: var(--serigrafia);
   letter-spacing: 2px;
 }
+.bandeja-sub {
+  font-size: 24px;
+  color: var(--lcd);
+}
+.bandeja-botao {
+  margin: var(--g2) 0 0;
+  padding: 10px 24px 8px;
+  pointer-events: none;
+}
 .bandeja-dica {
   color: var(--serigrafia-fraca);
 }

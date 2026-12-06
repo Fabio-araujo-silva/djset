@@ -31,7 +31,9 @@ export function criarBandeja(aoArquivo: (f: File) => void): HTMLElement {
     },
     h("div", { class: "disco", "aria-hidden": "true" }, h("i")),
     h("p", { class: "bandeja-titulo" }, "INSIRA UMA MÚSICA"),
-    h("p", { class: "bandeja-dica" }, "arraste o arquivo pra cá ou clique · MP3 WAV FLAC OGG M4A"),
+    h("p", { class: "bandeja-sub" }, "a IA separa em voz, bateria, baixo e outros"),
+    h("span", { class: "tecla primaria bandeja-botao", "aria-hidden": "true" }, "ESCOLHER ARQUIVO"),
+    h("p", { class: "bandeja-dica" }, "ou arraste pra cá · MP3 WAV FLAC OGG M4A"),
     h("p", { class: "bandeja-privado" }, "▣ tudo roda no seu navegador, nada é enviado"),
     entrada,
   );
