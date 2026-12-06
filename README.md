@@ -1,6 +1,6 @@
 # djset
 
-**Separador de stems para DJs, direto no navegador, com cara de equipamento de 1998.**
+**Separador de stems para DJs, direto no navegador.**
 
 Abra uma música e o djset separa em **voz, bateria, baixo e o resto**. Daí é
 mixar: tirar a acapella, montar um instrumental, soltar só a batida, fazer
@@ -17,8 +17,8 @@ servidor, não tem conta, e depois da primeira visita funciona offline.
 <td><img src="docs/img/celular.png" alt="djset no celular"></td>
 </tr>
 <tr>
-<td>Preset <b>acapella</b>: só a voz soa, o resto apaga na onda e na mesa.</td>
-<td>No celular, os painéis seguem a ordem de uso.</td>
+<td>Preset <b>acapella</b>: só a voz soa, as outras trilhas apagam.</td>
+<td>No celular, a mesma tela em coluna, com o player embaixo.</td>
 </tr>
 </table>
 
@@ -27,18 +27,20 @@ servidor, não tem conta, e depois da primeira visita funciona offline.
 - **Separação por IA** com o **HTDemucs (Demucs v4, Meta)**, o modelo
   aberto de referência em separação de fontes musicais, rodando no navegador
   com ONNX Runtime Web (WebAssembly, multi-thread).
-- **Mesa de stems**: fader em dB, mute, solo e VU por stem; presets de um
-  toque (acapella, instrumental, batida, sem bateria).
+- **Uma trilha por stem**, como nos apps de separação: volume em dB, mute,
+  solo, nível e download em cada linha, com a forma de onda ao lado; presets
+  de um toque (acapella, instrumental, batida, sem bateria).
+- **Biblioteca** das músicas já separadas, com **BPM e tom** de cada uma: as
+  últimas reabrem na hora, sem rodar a IA de novo.
+- **Player fixo embaixo**, com posição, ±5 s e os loops.
 - **Análise de pista**: BPM com precisão de centésimos (e ½/×2 pra corrigir
   oitava) e tom na **roda Camelot** (8A, 11B...) pra mixagem harmônica.
 - **Auto-loop** de 1, 4, 8 e 16 tempos encaixado na grade de batidas, ou
   arraste na onda pra um loop livre.
 - **Um método só**: a IA. Sem escolher motor nem qualidade, é soltar a
-  música e apertar SEPARAR.
-- **Exportação** em **WAV** (24 bits, sem perda) ou **MP3** (320 kbps):
+  música e apertar Separar.
+- **Exportar** em **WAV** (24 bits, sem perda) ou **MP3** (320 kbps):
   stem por stem, acapella, instrumental ou tudo num .zip.
-- **Histórico** das faixas já feitas, com **BPM e tom** de cada uma: as
-  últimas reabrem na hora, sem rodar a IA de novo.
 - Atalhos de teclado de DJ (aperte `?` no app).
 
 ## Como funciona
@@ -127,11 +129,11 @@ src/
   separation/
     demucs/       spec do HTDemucs, fatias, normalização, laço, sessão ONNX
     worker.ts     roda a separação fora da thread da interface
-  audio/          decodificação, player, mesa, WAV, MP3, ZIP, exportação
+  audio/          decodificação, player, mixagem, WAV, MP3, ZIP, exportação
     analise/      BPM, tom (Camelot), picos da onda
   estado/         store, estado do app, histórico (IndexedDB), preferências
-  ui/             componentes (visor, ondas, mesa, transporte...)
-  styles/         a cara de 32 bits
+  ui/             componentes (biblioteca, trilhas, ondas, player, exportar...)
+  styles/         tema escuro, um arquivo por área da tela
 tools/            export e verificação do modelo (python)
 tests/            vitest, incluindo paridade com o PyTorch
 public/models/    o HTDemucs em ONNX + pesos fp16

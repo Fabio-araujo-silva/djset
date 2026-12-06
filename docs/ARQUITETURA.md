@@ -135,12 +135,17 @@ a mixagem e recalcula BPM e tom.
 Sem framework: um `h()` pra montar DOM e um store observável
 (`estado/store.ts`). Os componentes assinam só o pedaço do estado que usam.
 
-O visual "32 bits" foi pensado pra ser barato de pintar, inclusive sem
-aceleração de GPU: bisel com sombras sem blur, nada de `backdrop-filter`,
-scanlines num gradiente estático, formas de onda num canvas em meia
-resolução ampliado com `image-rendering: pixelated` e redesenhado só quando
-muda dado, tamanho ou mute. A cada quadro, só o relógio (texto), a cabeça de
-leitura (transform) e os VUs (classes) mudam.
+A tela segue o modelo dos apps de separação de stems: uma **biblioteca**
+(enviar música e reabrir as já separadas) e a **música aberta**, com o cartão
+de separação, uma trilha por stem (controles à esquerda, onda à direita, na
+mesma régua de tempo) e o **player fixo** no rodapé. Exportar abre uma janela
+com o formato (WAV ou MP3) e o que baixar.
+
+O tema escuro foi pensado pra ser barato de pintar, inclusive sem aceleração
+de GPU: nada de `backdrop-filter` nem sombra difusa grande, formas de onda num
+canvas redesenhado só quando muda dado, tamanho ou mute. A cada quadro só a
+cabeça de leitura (transform) e o nível de cada trilha (transform) mudam; o
+tempo do player muda 4 vezes por segundo.
 
 ## Experimento: quantização int8 (descartada)
 
