@@ -3,6 +3,11 @@
 Este documento explica as decisões técnicas por trás do djset e onde cada
 coisa mora no código.
 
+> **Desde 10/12/2026 a separação roda no servidor** (Modal, GPU), com login
+> e cota: ver [SERVIDOR.md](SERVIDOR.md). As seções sobre o HTDemucs no
+> navegador (ONNX, STFT em TypeScript, fatias, threads) ficam como registro
+> do motor antigo, que saiu do código.
+
 ## Por que tudo no navegador
 
 A pedido do projeto, nada de servidor: o áudio nunca sai da máquina, não há

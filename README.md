@@ -1,13 +1,16 @@
 # djset
 
-**Separador de stems para DJs, direto no navegador.**
+**Separador de stems para DJs.**
 
 Abra uma música e o djset separa em **voz, bateria, baixo e o resto**. Daí é
 mixar: tirar a acapella, montar um instrumental, soltar só a batida, fazer
 loop de 4 tempos encaixado no BPM e gravar tudo em WAV.
 
-Tudo roda **no seu computador**: o arquivo nunca sai do navegador, não tem
-servidor, não tem conta, e depois da primeira visita funciona offline.
+A separação roda num **servidor com GPU** (Modal), com os melhores modelos
+abertos: **Mel-Band RoFormer** pra voz e **HTDemucs** pra bateria e baixo.
+Precisa entrar com o Google: são **2 músicas grátis por mês**, e o premium
+(sem limite) é liberado pelo admin. Abrir, ouvir, BPM, tom, mixar e exportar
+continuam no seu navegador.
 
 ![djset com a música de demonstração separada por IA](docs/img/separado.png)
 
@@ -24,9 +27,11 @@ servidor, não tem conta, e depois da primeira visita funciona offline.
 
 ## O que tem
 
-- **Separação por IA** com o **HTDemucs (Demucs v4, Meta)**, o modelo
-  aberto de referência em separação de fontes musicais, rodando no navegador
-  com ONNX Runtime Web (WebAssembly, multi-thread).
+- **Separação por IA no servidor**: Mel-Band RoFormer "Kim" (voz) e
+  HTDemucs ft (bateria e baixo) numa GPU do Modal. Detalhes em
+  [docs/SERVIDOR.md](docs/SERVIDOR.md).
+- **Login com Google** (pela vitrine): grátis = 2 músicas por mês, premium
+  sem limite. O admin libera o premium na janela **Pessoas**.
 - **Uma trilha por stem**, como nos apps de separação: volume em dB, mute,
   solo, nível e download em cada linha, com a forma de onda ao lado; presets
   de um toque (acapella, instrumental, batida, sem bateria).
@@ -48,45 +53,30 @@ servidor, não tem conta, e depois da primeira visita funciona offline.
 ```mermaid
 flowchart LR
     A[arquivo de áudio] --> B[decodeAudioData<br/>44,1 kHz estéreo]
-    B --> C[Web Worker]
-    subgraph C [Web Worker]
-        D[fatias de 7,8 s<br/>com sobreposição] --> E[STFT em TypeScript]
-        E --> F[HTDemucs ONNX<br/>onnxruntime-web]
-        D --> F
-        F --> G[iSTFT + ramo de tempo]
-        G --> H[soma com peso triangular]
+    B --> C[MP3 320 kbps]
+    C -->|login Google| D
+    subgraph D [Modal]
+        E[API em CPU<br/>login e cota] --> F[GPU L4]
+        F --> G[Mel-Band RoFormer<br/>voz]
+        G --> H[HTDemucs ft<br/>bateria e baixo]
     end
-    H --> I[4 stems]
-    I --> J[player multipista<br/>Web Audio]
-    I --> K[WAV / ZIP]
+    H --> I[partes em FLAC]
+    I --> J[realinha o atraso do MP3<br/>outros = mix − o resto]
+    J --> K[player multipista<br/>Web Audio]
+    J --> L[WAV / MP3 / ZIP]
 ```
 
-O HTDemucs tem dois ramos: um no tempo (a onda) e um na frequência (o
-espectrograma), que conversam por um transformer. O exportador do PyTorch não
-exporta STFT complexa, então ela foi **reescrita em TypeScript** e fica fora
-do grafo ONNX. Pra o modelo receber exatamente o que recebia no treino, a STFT
-em TS é testada contra o PyTorch (erro relativo < 1e-5), e o pipeline inteiro
-é comparado com o `demucs` oficial em Python: **57 a 61 dB de SDR** entre os
-dois, ou seja, a mesma separação.
-
-Os pesos viajam em **float16** (84 MB em vez de 167) e são expandidos pra
-float32 no navegador; a diferença pra os pesos originais fica acima de 60 dB
-de SDR, inaudível. Cada parte tem sha256 conferido e fica no Cache Storage.
-
-Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
-
-### Quanto demora
-
-A IA processa a música em segmentos de 7,8 s. Numa CPU de notebook comum
-(i3 de 10ª geração, 4 threads) leva **cerca de 3,5x a duração da música**:
-uns 14 minutos para uma faixa de 4 minutos (medido no Chrome: 17 a 20 s por segmento de 7,8 s). Em CPUs mais fortes cai bem. Pra
-acelerar, marque um loop e separe **só o trecho**.
+Até 10/12/2026 o djset rodava o HTDemucs **no navegador** (ONNX, WebAssembly):
+grátis e sem servidor, mas uns 3,5x a duração da música num notebook comum, e
+a acapella saía suja. A história e as medições desse motor estão em
+[docs/ARQUITETURA.md](docs/ARQUITETURA.md) e em
+[docs/PESQUISA-MODELOS.md](docs/PESQUISA-MODELOS.md).
 
 ### Pra testar sem música sua
 
 `tools/musica_demo.py` gera uma faixa de 124 BPM em Mi menor, livre de
-direitos, com uma voz sintetizada por formantes que o Demucs reconhece como
-voz. As capturas acima foram feitas com ela.
+direitos, com uma voz sintetizada por formantes. As capturas acima foram
+feitas com ela (ainda com o motor antigo, no navegador).
 
 ## Rodar
 
@@ -97,53 +87,34 @@ npm test         # testes de unidade
 npm run build    # gera dist/
 ```
 
-O servidor precisa mandar os cabeçalhos de isolamento (o `vite` já manda),
-senão o navegador não libera `SharedArrayBuffer` e a IA roda em 1 thread:
-
-```
-Cross-Origin-Opener-Policy: same-origin
-Cross-Origin-Embedder-Policy: require-corp
-```
-
-### Testes de paridade com o Demucs original
-
-```bash
-python -m venv tools/.venv
-tools/.venv/Scripts/pip install -r tools/requirements.txt   # Linux/mac: bin/pip
-tools/.venv/Scripts/python tools/referencia.py               # separa um trecho em python
-DJSET_MODELO=1 npx vitest run tests/modelo.e2e.test.ts       # compara com o TS
-```
-
-### Reexportar o modelo
-
-```bash
-tools/.venv/Scripts/python tools/exportar_onnx.py --saida public/models/htdemucs
-tools/.venv/Scripts/python tools/verificar_onnx.py --pasta public/models/htdemucs
-```
+O servidor da separação tem os próprios comandos e testes: ver
+[docs/SERVIDOR.md](docs/SERVIDOR.md).
 
 ## Estrutura
 
 ```
+servidor/         API e separação no Modal (python) + testes da API
 src/
-  dsp/            FFT, STFT/iSTFT compatíveis com o torch, mediana deslizante
-  separation/
-    demucs/       spec do HTDemucs, fatias, normalização, laço, sessão ONNX
-    worker.ts     roda a separação fora da thread da interface
+  conta/          login com Google (pela vitrine) e cliente da API
+  separation/     manda pro servidor, acompanha e monta os 4 stems
+  dsp/            FFT e STFT (usadas na análise de BPM e tom)
   audio/          decodificação, player, mixagem, WAV, MP3, ZIP, exportação
     analise/      BPM, tom (Camelot), picos da onda
   estado/         store, estado do app, histórico (IndexedDB), preferências
   ui/             componentes (biblioteca, trilhas, ondas, player, exportar...)
   styles/         tema escuro, um arquivo por área da tela
-tools/            export e verificação do modelo (python)
-tests/            vitest, incluindo paridade com o PyTorch
-public/models/    o HTDemucs em ONNX + pesos fp16
+tools/            ferramentas do motor antigo (export ONNX) e medições
+tests/            vitest
 ```
 
 ## Créditos
 
+- **Mel-Band RoFormer**: Ju-Chiang Wang, Wei-Tsung Lu e Minz Won (ByteDance),
+  *Mel-Band RoFormer for Music Source Separation* (2023); pesos "Kim" de
+  Kimberley Jensen, MIT.
 - **Demucs / HTDemucs**: Simon Rouard, Francisco Massa e Alexandre Défossez,
   *Hybrid Transformers for Music Source Separation* (ICASSP 2023). Meta, MIT.
-- **ONNX Runtime Web**: Microsoft, MIT.
+- **audio-separator** (nomadkaraoke), MIT.
 - **LAME** (MP3), via wasm-media-encoders. LGPL / MIT.
 - **Perfis de tonalidade**: Krumhansl e Kessler (1982).
 - Fontes **Silkscreen** (Jason Kottke) e **VT323** (Peter Hull), OFL 1.1.
