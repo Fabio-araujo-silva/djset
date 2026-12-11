@@ -1,11 +1,12 @@
 import { estado } from "../estado/app";
+import { criarConta, type EventosConta } from "./conta";
 import { h } from "./dom";
 
 /**
  * Barra lateral: marca, "Nova música", navegação (biblioteca e a música
- * aberta) e, no rodapé, a situação do modelo de IA e a ajuda.
+ * aberta) e, no rodapé, a conta (login e plano) e a ajuda.
  */
-export interface EventosLateral {
+export interface EventosLateral extends EventosConta {
   aoNova: () => void;
   aoBiblioteca: () => void;
   aoFaixa: () => void;
@@ -24,9 +25,6 @@ export function criarLateral(ev: EventosLateral): HTMLElement {
   const faixa = item("faixa", "♪", "", ev.aoFaixa);
   const nomeFaixa = faixa.lastElementChild as HTMLElement;
 
-  const statusModelo = h("div", { class: "status-modelo", "data-estado": "parado" }, h("i"), h("span", null, "IA ainda não carregada"));
-  const textoModelo = statusModelo.lastElementChild as HTMLElement;
-
   const el = h(
     "aside",
     { class: "lateral" },
@@ -41,7 +39,7 @@ export function criarLateral(ev: EventosLateral): HTMLElement {
     h(
       "div",
       { class: "lateral-rodape" },
-      statusModelo,
+      criarConta(ev),
       h(
         "button",
         { class: "nav-item", "aria-label": "Ajuda e atalhos", onclick: ev.aoAjuda },
@@ -61,24 +59,9 @@ export function criarLateral(ev: EventosLateral): HTMLElement {
     faixa.setAttribute("aria-label", s.arquivo ? `Música aberta: ${s.arquivo.nome}` : "Música aberta");
     faixa.toggleAttribute("aria-current", s.tela === "faixa");
     if (s.tela === "faixa") faixa.setAttribute("aria-current", "page");
-
-    const m = s.modelo;
-    const mapa: Record<typeof m.situacao, [string, string]> = {
-      parado: ["parado", "IA ainda não carregada"],
-      baixando: ["carregando", "Baixando a IA..."],
-      abrindo: ["carregando", "Preparando a IA..."],
-      pronto: ["pronto", `IA pronta · ${m.threads} núcleo(s)`],
-      erro: ["erro", "A IA não carregou"],
-    };
-    const [estadoLed, texto] = mapa[m.situacao];
-    statusModelo.dataset.estado = estadoLed;
-    textoModelo.textContent = texto;
-    statusModelo.title = globalThis.crossOriginIsolated
-      ? `Usa até ${navigator.hardwareConcurrency} núcleos da CPU`
-      : "Página sem isolamento: a IA roda em 1 núcleo só (mais lenta)";
   };
   estado.assinar((s, a) => {
-    if (s.tela !== a.tela || s.arquivo !== a.arquivo || s.modelo !== a.modelo) atualizar();
+    if (s.tela !== a.tela || s.arquivo !== a.arquivo) atualizar();
   });
   atualizar();
   return el;

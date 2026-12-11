@@ -1,19 +1,62 @@
-import { estado } from "../estado/app";
+import { sobram } from "../conta/api";
+import { estado, type EstadoApp, type EstadoConta } from "../estado/app";
+import { MAX_MINUTOS } from "../separation/cliente";
 import { h } from "./dom";
-import { bytes, restante, tempo } from "./formato";
+import { tempo } from "./formato";
 
 /**
- * Sobreposição entre os pedaços de ~8 s que a IA processa. Fica fixa no
- * padrão do Demucs: um método só, sem escolha nenhuma pro usuário.
+ * Versão do motor de separação (um método só, no servidor). Entra na chave
+ * da biblioteca: se o motor mudar, a separação antiga não é reaproveitada.
  */
-export const OVERLAP = 0.25;
-
-/** Tamanho do download do modelo, pra nota de 1ª vez. */
-const DOWNLOAD = "~90 MB";
+export const MOTOR = "kim1";
 
 export interface EventosSeparacao {
   aoSeparar: () => void;
   aoCancelar: () => void;
+  aoEntrar: () => void;
+}
+
+/** O que o cartão mostra e deixa fazer, conforme a conta. */
+/**
+ * Por que não há o que mandar pro servidor (null = pode). Evita gastar uma
+ * música da cota com silêncio ou com algo que o servidor vai recusar.
+ */
+export function semOQueSeparar(
+  s: Pick<EstadoApp, "arquivo" | "stems" | "audio">,
+  trecho: { ini: number; fim: number } | null,
+): string | null {
+  const feito = s.stems?.trecho;
+  if (s.arquivo?.daBiblioteca && feito) {
+    if (!trecho) return "Aqui só está o trecho que foi separado. Pra separar a música toda, abra o arquivo original de novo.";
+    if (trecho.ini < feito.ini - 0.05 || trecho.fim > feito.fim + 0.05) {
+      return "Fora do trecho já separado não tem música aqui. Pra separar outro pedaço, abra o arquivo original de novo.";
+    }
+  }
+  const duracao = trecho ? trecho.fim - trecho.ini : s.audio ? s.audio.canais[0].length / s.audio.taxa : 0;
+  if (duracao > MAX_MINUTOS * 60) {
+    return `Música longa demais: o limite é ${MAX_MINUTOS} minutos.${trecho ? "" : " Marque um loop e separe só ele."}`;
+  }
+  return null;
+}
+
+export function situacaoDoBotao(conta: EstadoConta): { acao: "entrar" | "separar" | "nada"; nota: string } {
+  if (conta.situacao === "fora") {
+    return { acao: "entrar", nota: "Entre com o Google pra separar: são 2 músicas grátis por mês. Na volta, abra a música de novo." };
+  }
+  if (conta.situacao === "carregando") return { acao: "nada", nota: "Conferindo a sua conta..." };
+  if (conta.situacao === "erro" || !conta.dados) return { acao: "nada", nota: "Não consegui falar com o servidor. Tente de novo em instantes." };
+  const s = sobram(conta.dados);
+  if (s === null) return { acao: "separar", nota: "" };
+  if (s === 0 || conta.dados.bloqueio === "cota") {
+    return { acao: "nada", nota: `Você já usou as ${conta.dados.limite} músicas grátis deste mês. Pra separar mais, peça o premium ao Fabio.` };
+  }
+  if (conta.dados.bloqueio === "teto") {
+    return { acao: "nada", nota: "As separações grátis deste mês acabaram pra todo mundo. Volte no mês que vem ou peça o premium ao Fabio." };
+  }
+  if (conta.dados.bloqueio === "tentativas") {
+    return { acao: "nada", nota: "Muitas separações começadas e não terminadas este mês. Volte no mês que vem ou peça o premium ao Fabio." };
+  }
+  return { acao: "separar", nota: `Grátis: ${s === 1 ? "sobra 1 música" : `sobram ${s} músicas`} este mês.` };
 }
 
 /**
@@ -36,7 +79,9 @@ export function criarSeparacao(ev: EventosSeparacao): HTMLElement {
   const nota = h("span");
   const botao = h("button", { class: "botao primario grande" }, "Separar");
   botao.addEventListener("click", () => {
-    if (estado.get().fase === "separando") ev.aoCancelar();
+    const s = estado.get();
+    if (s.fase === "separando") ev.aoCancelar();
+    else if (situacaoDoBotao(s.conta).acao === "entrar") ev.aoEntrar();
     else ev.aoSeparar();
   });
 
@@ -69,23 +114,30 @@ export function criarSeparacao(ev: EventosSeparacao): HTMLElement {
       sub.textContent = `Trecho ${tempo(s.stems.trecho.ini, false)}–${tempo(s.stems.trecho.fim, false)}. Separe a música toda quando quiser.`;
     } else {
       titulo.textContent = "Separar as faixas";
-      sub.textContent = "Voz, bateria, baixo e outros instrumentos, com a IA Demucs v4.";
+      sub.textContent = "Voz, bateria, baixo e outros instrumentos, com IA no servidor.";
     }
-    botao.textContent = separando ? "Cancelar" : s.stems?.trecho ? "Separar a música toda" : "Separar";
-    botao.className = `botao grande ${separando ? "perigo" : "primario"}`;
-    botao.disabled = !separando && (s.fase === "vazio" || s.fase === "lendo");
-
+    const conta = situacaoDoBotao(s.conta);
     const temLoop = !!s.loop && s.loop.fim > s.loop.ini;
+    const motivo = separando ? null : semOQueSeparar(s, s.soTrecho && temLoop && s.loop ? s.loop : null);
+    // pronto no servidor (já contou): agora só baixa, não dá mais pra cancelar
+    const baixando = separando && (s.progresso?.rotulo === "baixando" || s.progresso?.rotulo === "montando");
+    botao.textContent = separando
+      ? "Cancelar"
+      : conta.acao === "entrar"
+        ? "Entrar com Google"
+        : s.stems?.trecho
+          ? "Separar a música toda"
+          : "Separar";
+    botao.className = `botao grande ${separando ? "perigo" : "primario"}`;
+    botao.disabled = separando
+      ? baixando
+      : s.fase === "vazio" || s.fase === "lendo" || conta.acao === "nada" || (conta.acao === "separar" && !!motivo);
+
     trecho.disabled = separando || !temLoop;
     trecho.setAttribute("aria-pressed", String(s.soTrecho && temLoop));
     trecho.textContent = temLoop && s.loop ? `Só o loop (${tempo(s.loop.fim - s.loop.ini, false)})` : "Só o loop";
 
-    const m = s.modelo;
-    if (m.situacao === "parado") nota.textContent = `Na 1ª vez baixa a IA (${DOWNLOAD}); depois funciona offline.`;
-    else if (m.situacao === "baixando") nota.textContent = `Baixando a IA: ${bytes(m.baixados)} de ${bytes(m.total)}.`;
-    else if (m.situacao === "abrindo") nota.textContent = "Preparando a IA...";
-    else if (m.situacao === "erro") nota.textContent = "A IA não carregou. Recarregue a página e tente de novo.";
-    else nota.textContent = temLoop ? "" : "Pra ir mais rápido, marque um loop na onda e separe só ele.";
+    nota.textContent = (conta.acao === "separar" && motivo) || conta.nota || (temLoop ? "" : "Pra ir mais rápido, marque um loop na onda e separe só ele.");
 
     const p = s.progresso;
     progresso.hidden = !separando;
@@ -93,14 +145,14 @@ export function criarSeparacao(ev: EventosSeparacao): HTMLElement {
     opcoes.hidden = separando;
     barra.style.transform = `scaleX(${p ? Math.max(0, Math.min(1, p.fracao)) : 0})`;
     msg.textContent = s.erro ?? s.mensagem;
-    eta.textContent = p ? (p.rotulo === "download" ? `${Math.floor(p.fracao * 100)}%` : restante(p.restante)) : "";
+    eta.textContent = p ? `${Math.floor(p.fracao * 100)}%` : "";
   };
   estado.assinar((s, a) => {
     if (
       s.fase !== a.fase ||
       s.audio !== a.audio ||
       s.stems !== a.stems ||
-      s.modelo !== a.modelo ||
+      s.conta !== a.conta ||
       s.loop !== a.loop ||
       s.soTrecho !== a.soTrecho ||
       s.progresso !== a.progresso ||

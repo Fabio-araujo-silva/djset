@@ -86,6 +86,22 @@ button:disabled {
   padding: 0 28px;
   font-size: 15px;
 }
+.botao.pequeno {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.campo {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-p);
+  background: var(--painel-2);
+  color: var(--texto);
+  font: inherit;
+}
 .botao.fantasma {
   background: transparent;
   border-color: transparent;

@@ -1,6 +1,7 @@
 import type { ResultadoBpm } from "../audio/analise/bpm";
 import type { ResultadoTom } from "../audio/analise/tom";
 import type { CanalMesa } from "../audio/mixagem";
+import type { Conta } from "../conta/api";
 import { criarStore } from "./store";
 
 export type StemId = "vocals" | "drums" | "bass" | "other";
@@ -32,6 +33,11 @@ export interface Arquivo {
   duracao: number;
   taxaOriginal: number;
   canaisOriginal: number;
+  /**
+   * Reaberta da biblioteca: a "mixagem" é a soma dos stems salvos. Se só um
+   * trecho tinha sido separado, fora dele é silêncio e não há o que separar.
+   */
+  daBiblioteca: boolean;
 }
 
 export interface Stems {
@@ -42,12 +48,11 @@ export interface Stems {
   trecho: { ini: number; fim: number } | null;
 }
 
-export interface EstadoModelo {
-  situacao: "parado" | "baixando" | "abrindo" | "pronto" | "erro";
-  baixados: number;
-  total: number;
-  doCache: boolean;
-  threads: number;
+/** Login e cota: a separação roda no servidor e só pra quem entrou. */
+export interface EstadoConta {
+  /** fora = sem login; erro = não deu pra falar com o servidor */
+  situacao: "fora" | "carregando" | "dentro" | "erro";
+  dados: Conta | null;
 }
 
 export interface EstadoApp {
@@ -56,8 +61,7 @@ export interface EstadoApp {
   arquivo: Arquivo | null;
   audio: { canais: Float32Array[]; taxa: number } | null;
   stems: Stems | null;
-  /** o modelo de IA (Demucs v4), o único método de separação */
-  modelo: EstadoModelo;
+  conta: EstadoConta;
   /** separar só o trecho do loop em vez da música toda */
   soTrecho: boolean;
   progresso: { fracao: number; restante: number | null; rotulo: string } | null;
@@ -71,10 +75,6 @@ export interface EstadoApp {
   erro: string | null;
 }
 
-function modeloParado(): EstadoModelo {
-  return { situacao: "parado", baixados: 0, total: 0, doCache: false, threads: 0 };
-}
-
 export function mesaInicial(): Record<string, CanalMesa> {
   return Object.fromEntries(STEMS.map((s) => [s.id, { volume: 0.8, mudo: false, solo: false }]));
 }
@@ -85,7 +85,7 @@ export const estado = criarStore<EstadoApp>({
   arquivo: null,
   audio: null,
   stems: null,
-  modelo: modeloParado(),
+  conta: { situacao: "fora", dados: null },
   soTrecho: false,
   progresso: null,
   bpm: null,

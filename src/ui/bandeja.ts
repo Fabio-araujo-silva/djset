@@ -33,7 +33,7 @@ export function criarBandeja(aoArquivo: (f: File) => void): HTMLElement {
     h("p", { class: "envio-titulo" }, "Arraste uma música pra cá"),
     h("p", { class: "envio-sub" }, "A IA separa em voz, bateria, baixo e outros instrumentos"),
     h("span", { class: "botao primario" }, "Escolher arquivo"),
-    h("p", { class: "envio-privado" }, "MP3, WAV, FLAC, OGG, M4A · tudo roda no seu navegador, nada é enviado pra servidor"),
+    h("p", { class: "envio-privado" }, "MP3, WAV, FLAC, OGG, M4A · ouvir e analisar fica no seu navegador; separar envia a música pro servidor"),
     entrada,
   );
 }

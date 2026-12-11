@@ -1,4 +1,4 @@
-import { fp16ParaFp32, fp32ParaFp16 } from "../separation/demucs/fp16";
+import { fp16ParaFp32, fp32ParaFp16 } from "../audio/fp16";
 
 /**
  * Histórico no IndexedDB, em duas lojas com a mesma chave:
@@ -107,13 +107,13 @@ function fichaDe(chave: string, nome: string, duracao: number, segundos: number,
 
 export async function chaveDoArquivo(
   dados: ArrayBuffer,
-  overlap: number,
+  /** versão do motor de separação: mudou o motor, não reaproveita a separação velha */
+  motor: number | string,
   trecho: { ini: number; fim: number } | null = null,
 ): Promise<string> {
   const h = await crypto.subtle.digest("SHA-256", dados);
   const hex = Array.from(new Uint8Array(h), (b) => b.toString(16).padStart(2, "0")).join("");
-  // o "ia" fica na chave pra continuar achando as separações já salvas
-  const base = `${hex}:ia:${overlap}`;
+  const base = `${hex}:ia:${motor}`;
   // trecho em milissegundos: o mesmo loop marcado de novo acha a separação
   return trecho ? `${base}:${Math.round(trecho.ini * 1000)}-${Math.round(trecho.fim * 1000)}` : base;
 }

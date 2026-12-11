@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { floatParaHalf, fp16ParaFp32, fp32ParaFp16, halfParaFloat } from "../src/separation/demucs/fp16";
+import { floatParaHalf, fp16ParaFp32, fp32ParaFp16, halfParaFloat } from "../src/audio/fp16";
 
 describe("fp16 → fp32", () => {
   it.each([

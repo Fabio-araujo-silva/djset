@@ -1,5 +1,4 @@
 import { limparHistorico } from "../estado/historico";
-import { apagarModeloDoCache } from "../separation/carregador";
 import { avisar } from "./aviso";
 import { h } from "./dom";
 import { bytes } from "./formato";
@@ -33,19 +32,19 @@ export function criarAjuda(): { el: HTMLDialogElement; abrir: () => void } {
       h(
         "p",
         null,
-        "O djset separa uma música em voz, bateria, baixo e o resto. Tudo roda no seu navegador: o arquivo nunca sai do seu computador.",
+        "O djset separa uma música em voz, bateria, baixo e o resto. Abrir, ouvir, BPM e tom ficam no seu navegador. Separar envia a música pra um servidor com placa de vídeo (Modal): o djset não guarda cópia dela, e o resultado fica lá só temporariamente.",
       ),
       h(
         "p",
         null,
         h("b", null, "Separação: "),
-        "Demucs v4 (Meta), o mesmo modelo de ferramentas profissionais. Na 1ª vez baixa ~90 MB e depois funciona offline. Numa CPU comum leva uns 4 minutos por minuto de música.",
+        "Mel-Band RoFormer pra voz e HTDemucs pra bateria e baixo. Precisa entrar com o Google: são 2 músicas grátis por mês, e o premium (sem limite) é liberado pelo Fabio. Reabrir uma música da biblioteca não gasta nada.",
       ),
       h(
         "p",
         null,
         h("b", null, "Só o loop: "),
-        "marque um loop (arraste na onda ou use os botões de loop do player) e ligue essa opção: a separação roda só naquele trecho e o tempo cai na mesma proporção. Ótimo pra tirar a acapella do refrão.",
+        "marque um loop (arraste na onda ou use os botões de loop do player) e ligue essa opção: a separação roda só naquele trecho e fica mais rápida. Conta como uma música do mês.",
       ),
       h("p", null, h("b", null, "Na onda: "), "clique pra ir ao ponto, arraste pra criar um loop, duplo clique desfaz."),
       armazenamento(),
@@ -79,13 +78,7 @@ async function atualizarUso() {
 }
 
 function armazenamento(): HTMLElement {
-  const apagarModelo = h("button", { class: "botao" }, "Apagar a IA baixada");
   const apagarHistorico = h("button", { class: "botao" }, "Limpar a biblioteca");
-  apagarModelo.addEventListener("click", async () => {
-    await apagarModeloDoCache();
-    avisar("IA apagada. Ela baixa de novo na próxima separação.");
-    void atualizarUso();
-  });
   apagarHistorico.addEventListener("click", async () => {
     await limparHistorico();
     avisar("Biblioteca limpa.");
@@ -94,7 +87,7 @@ function armazenamento(): HTMLElement {
   return h(
     "div",
     { class: "armazenamento" },
-    h("p", null, h("b", null, "Espaço: "), "o djset ocupa ", uso, " neste navegador (a IA + os stems das últimas 4 músicas)."),
-    h("div", { class: "acoes" }, apagarModelo, apagarHistorico),
+    h("p", null, h("b", null, "Espaço: "), "o djset ocupa ", uso, " neste navegador (os stems das últimas 4 músicas)."),
+    h("div", { class: "acoes" }, apagarHistorico),
   );
 }

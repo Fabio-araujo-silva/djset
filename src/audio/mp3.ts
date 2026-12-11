@@ -22,7 +22,7 @@ function obterCodificador(): Promise<Codificador> {
 const ceder = () => new Promise<void>((r) => setTimeout(r, 0));
 
 /** Evita estourar: o MP3 também é inteiro na prática (clipa acima de 0 dBFS). */
-function ganhoSeguro(canais: Float32Array[]): number {
+export function ganhoSeguro(canais: Float32Array[]): number {
   let pico = 0;
   for (const c of canais) for (let i = 0; i < c.length; i++) pico = Math.max(pico, Math.abs(c[i]));
   return pico > 0.989 ? 0.989 / pico : 1;
@@ -32,13 +32,15 @@ export async function codificarMp3(
   canais: Float32Array[],
   taxa: number,
   aoProgresso?: (fracao: number) => void,
+  /** ganho aplicado antes de codificar; por padrão, o que evita estourar */
+  ganho: number = ganhoSeguro(canais),
 ): Promise<Uint8Array<ArrayBuffer>> {
   if (canais.length < 1 || canais.length > 2) throw new Error("MP3 só aceita mono ou estéreo");
   const enc = await obterCodificador();
   enc.configure({ sampleRate: taxa, channels: canais.length as 1 | 2, bitrate: KBPS });
 
   const n = canais[0].length;
-  const k = ganhoSeguro(canais);
+  const k = ganho;
   const pedacos: Uint8Array[] = [];
   let total = 0;
   const guardar = (b: Uint8Array) => {

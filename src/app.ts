@@ -5,11 +5,12 @@ import { baixar, exportar, somarStems } from "./audio/exportar";
 import { loopEmBatidas } from "./audio/grade";
 import { aplicarPreset, ganhosEfetivos, type CanalMesa, type Preset } from "./audio/mixagem";
 import { Player } from "./audio/player";
-import { type Arquivo, type EstadoModelo, estado, mesaInicial, STEMS } from "./estado/app";
+import { criarApi, ErroApi } from "./conta/api";
+import { criarLogin } from "./conta/login";
+import { type Arquivo, estado, mesaInicial, STEMS } from "./estado/app";
 import { lerPreferencias } from "./estado/preferencias";
 import { atualizarFaixa, buscarNoHistorico, chaveDoArquivo, type FaixaListada, salvarNoHistorico } from "./estado/historico";
-import { modeloEmCache } from "./separation/carregador";
-import { ClienteSeparacao } from "./separation/cliente";
+import { ClienteSeparacao, type EtapaCliente } from "./separation/cliente";
 import { encaixarTrecho, fatiarTrecho, recortarTrecho, rotuloTrecho } from "./audio/trecho";
 import { criarAjuda } from "./ui/ajuda";
 import { avisar, elementoAviso } from "./ui/aviso";
@@ -21,12 +22,25 @@ import { criarHistorico } from "./ui/historico";
 import { semExtensao, tempo } from "./ui/formato";
 import { criarLateral } from "./ui/lateral";
 import { criarPlayerBarra } from "./ui/player-barra";
-import { criarSeparacao, OVERLAP } from "./ui/separacao";
+import { criarPessoas } from "./ui/pessoas";
+import { criarSeparacao, MOTOR, semOQueSeparar } from "./ui/separacao";
 import { Trilhas } from "./ui/trilhas";
 
 const TAXA = 44100;
-/** Onde fica o modelo de IA (Demucs v4), o único método de separação. */
-const BASE_MODELO = new URL(`${import.meta.env.BASE_URL}models/htdemucs/`, location.href).toString();
+/** Servidor da separação (Modal). Dá pra trocar no build com VITE_DJSET_API. */
+const API = (import.meta.env.VITE_DJSET_API as string | undefined) || undefined;
+
+/** O que aparece em cada etapa da separação. */
+const ETAPAS: Record<EtapaCliente, string> = {
+  comprimindo: "Comprimindo a música pro envio...",
+  enviando: "Enviando a música pro servidor...",
+  fila: "Ligando a placa de vídeo (leva uns 30 s quando ela está desligada)...",
+  voz: "Separando a voz...",
+  banda: "Separando bateria e baixo...",
+  empacotando: "Finalizando no servidor...",
+  baixando: "Baixando as faixas...",
+  montando: "Montando as trilhas...",
+};
 
 /** Deixa o navegador pintar antes de uma conta pesada na thread principal. */
 const respirar = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -35,22 +49,44 @@ export function iniciarApp(raiz: HTMLElement) {
   const player = new Player();
   const ajuda = criarAjuda();
   let separacaoAtual: number | null = null;
+  /** entre o clique em Separar e a separação começar (consulta à biblioteca) */
+  let iniciando = false;
+  /** pediu pra cancelar: a mensagem "Cancelando..." fica até a separação parar */
+  let cancelando = false;
   /** bytes do arquivo aberto, só pra calcular a chave do histórico */
   let bytesArquivo: ArrayBuffer | null = null;
 
-  /** Atualiza o estado do modelo. */
-  const mudarModelo = (parcial: Partial<EstadoModelo>) => estado.set((s) => ({ modelo: { ...s.modelo, ...parcial } }));
-
-  const cliente = new ClienteSeparacao({
-    aoBaixar: (baixados, total, doCache) =>
-      mudarModelo({ situacao: baixados >= total ? "abrindo" : "baixando", baixados, total, doCache }),
-    aoPronto: ({ threads }) => mudarModelo({ situacao: "pronto", threads }),
-    aoErroGeral: (msg, doModelo) => {
-      if (doModelo) mudarModelo({ situacao: "erro" });
-      estado.set({ erro: `MODELO: ${msg}` });
-      avisar(msg, "erro", 6000);
-    },
+  // ---------- conta ----------
+  const login = criarLogin();
+  const api = criarApi(login.token, API);
+  const cliente = new ClienteSeparacao(api, {
+    decodificar: async (dados, taxa) => (await decodificarArquivo(dados, taxa)).canais,
   });
+  const pessoas = criarPessoas(api);
+
+  /** Pergunta ao servidor quem entrou, o plano e quanto já usou no mês. */
+  async function carregarConta() {
+    if (!login.token()) {
+      estado.set({ conta: { situacao: "fora", dados: null } });
+      return;
+    }
+    if (estado.get().conta.situacao !== "dentro") estado.set({ conta: { situacao: "carregando", dados: null } });
+    try {
+      estado.set({ conta: { situacao: "dentro", dados: await api.eu() } });
+    } catch (e) {
+      if (e instanceof ErroApi && e.semLogin) {
+        login.sair();
+        estado.set({ conta: { situacao: "fora", dados: null } });
+        avisar("O login venceu. Entre com o Google de novo.", "info", 6000);
+      } else {
+        estado.set({ conta: { situacao: "erro", dados: null } });
+      }
+    }
+  }
+  function sair() {
+    login.sair();
+    estado.set({ conta: { situacao: "fora", dados: null } });
+  }
 
   // ---------- montagem da tela ----------
   // Duas telas, como nos apps de stems: a biblioteca (enviar e reabrir
@@ -81,9 +117,11 @@ export function iniciarApp(raiz: HTMLElement) {
   const separacao = criarSeparacao({
     aoSeparar: () => void separar(),
     aoCancelar: () => {
+      cancelando = true;
       if (separacaoAtual !== null) cliente.cancelar(separacaoAtual);
-      estado.set({ mensagem: "Cancelando... (termina o pedaço atual)" });
+      estado.set({ mensagem: "Cancelando..." });
     },
+    aoEntrar: () => login.entrar(),
   });
 
   const statusLinha = h("p", { class: "status-linha", role: "status", "aria-live": "polite" });
@@ -140,10 +178,14 @@ export function iniciarApp(raiz: HTMLElement) {
       aoBiblioteca: () => irPara("biblioteca"),
       aoFaixa: () => irPara("faixa"),
       aoAjuda: ajuda.abrir,
+      aoEntrar: () => login.entrar(),
+      aoSair: sair,
+      aoPessoas: pessoas.abrir,
+      aoTentarDeNovo: () => void carregarConta(),
     }),
     h("main", { class: "conteudo" }, telaBiblioteca, telaFaixa),
   );
-  raiz.append(casca, playerBarra.el, ajuda.el, exportarJanela.el, elementoAviso());
+  raiz.append(casca, playerBarra.el, ajuda.el, exportarJanela.el, pessoas.el, elementoAviso());
   ligarArrastar(document.body, (f) => void abrirArquivo(f));
   // a ajuda pode limpar a biblioteca: relista ao fechar
   ajuda.el.addEventListener("close", () => void historico.atualizar());
@@ -175,7 +217,11 @@ export function iniciarApp(raiz: HTMLElement) {
   function comecarLeitura(nome: string): boolean {
     const s = estado.get();
     if (s.fase === "lendo") return false;
-    if (s.fase === "separando" && separacaoAtual !== null) cliente.cancelar(separacaoAtual);
+    if (s.fase === "separando" && separacaoAtual !== null) {
+      // a que já ficou pronta no servidor ainda baixa e vai pra biblioteca
+      cliente.cancelar(separacaoAtual);
+      separacaoAtual = null;
+    }
     player.parar();
     estado.set({
       fase: "lendo",
@@ -226,7 +272,7 @@ export function iniciarApp(raiz: HTMLElement) {
       const dados = await lerArquivo(f);
       const audio = await decodificarArquivo(dados, TAXA);
       bytesArquivo = dados;
-      const arquivo = { nome: f.name, duracao: audio.duracao, taxaOriginal: audio.original.taxa, canaisOriginal: audio.original.canais };
+      const arquivo = { nome: f.name, duracao: audio.duracao, taxaOriginal: audio.original.taxa, canaisOriginal: audio.original.canais, daBiblioteca: false };
       await carregarMix(arquivo, audio.canais);
       estado.set({ fase: "pronto", mensagem: "" });
     } catch (e) {
@@ -250,7 +296,7 @@ export function iniciarApp(raiz: HTMLElement) {
       if (!salvo) throw new Error("não achei os stems dessa faixa no navegador");
       bytesArquivo = null; // sem o arquivo original: refazer separa a própria mixagem
       const mix = somarStems({ fontes: salvo.fontes, saidas: salvo.saidas, taxa: salvo.taxa }, salvo.fontes);
-      const arquivo = { nome: f.nome, duracao: mix[0].length / TAXA, taxaOriginal: TAXA, canaisOriginal: mix.length };
+      const arquivo = { nome: f.nome, duracao: mix[0].length / TAXA, taxaOriginal: TAXA, canaisOriginal: mix.length, daBiblioteca: true };
       const { bpm, tom } = await carregarMix(arquivo, mix);
       if (f.bpm === null || f.tom === null) {
         // separação antiga, de antes da ficha ter BPM e tom: completa agora
@@ -268,103 +314,96 @@ export function iniciarApp(raiz: HTMLElement) {
   }
 
   // ---------- separação ----------
-  /** Acima disso (s) vale avisar como acelerar. */
-  const LONGO_DEMAIS = 20 * 60;
-
-  /**
-   * Notebook na bateria costuma prender a CPU na frequência base (o i3 de
-   * 1,2 GHz roda a IA umas 3x mais devagar). Tomada ou o trecho resolvem.
-   */
-  async function dicaDeDemora() {
-    type Bateria = { charging: boolean };
-    const nav = navigator as Navigator & { getBattery?: () => Promise<Bateria> };
-    const bateria = await nav.getBattery?.().catch(() => null);
-    const texto =
-      bateria && !bateria.charging
-        ? "Na bateria a CPU fica lenta: ligue na tomada ou separe só o trecho do loop."
-        : "Vai demorar: pra acelerar, separe só o trecho do loop.";
-    avisar(texto, "info", 12000);
-  }
   async function separar() {
+    if (iniciando) return; // clique duplo
+    iniciando = true;
+    try {
+      await comecarSeparacao();
+    } finally {
+      iniciando = false;
+    }
+  }
+
+  async function comecarSeparacao() {
     const s = estado.get();
     if (!s.audio || s.fase === "separando") return;
 
     const trecho = s.soTrecho && s.loop ? { ...s.loop } : null;
-    const chave = bytesArquivo ? await chaveDoArquivo(bytesArquivo, OVERLAP, trecho) : null;
+    const motivo = semOQueSeparar(s, trecho);
+    if (motivo) {
+      avisar(motivo, "info", 7000);
+      return;
+    }
+    const chave = bytesArquivo ? await chaveDoArquivo(bytesArquivo, MOTOR, trecho) : null;
     if (chave) {
       const salvo = await buscarNoHistorico(chave);
       if (salvo) {
+        if (estado.get().audio !== s.audio) return; // abriu outra música enquanto isso
         receberStems(salvo.fontes, salvo.saidas, salvo.segundos, trecho);
         avisar("Essa música já tinha sido separada: abri da biblioteca.");
         return;
       }
     }
+    if (estado.get().audio !== s.audio || estado.get().fase === "separando") return;
 
-    if (s.modelo.situacao !== "pronto") {
-      cliente.preparar(BASE_MODELO);
-      if (s.modelo.situacao === "parado" || s.modelo.situacao === "erro") mudarModelo({ situacao: "baixando" });
+    if (s.conta.situacao !== "dentro") {
+      avisar("Entre com o Google pra separar.", "info", 5000);
+      return;
     }
+    cancelando = false;
     estado.set({
       fase: "separando",
       erro: null,
-      progresso: { fracao: 0, restante: null, rotulo: "" },
-      mensagem: `Preparando${trecho ? " (só o trecho do loop)" : ""}...`,
+      progresso: { fracao: 0, restante: null, rotulo: "enviando" },
+      mensagem: `${ETAPAS.enviando}${trecho ? " (só o trecho do loop)" : ""}`,
     });
 
-    const pararDeOlharModelo = estado.observar(
-      (e) => e.modelo,
-      (m) => {
-        if (m.situacao === "baixando" && m.total > 0) {
-          estado.set({
-            mensagem: `Baixando a IA (só na 1ª vez): ${Math.floor((100 * m.baixados) / m.total)}%`,
-            progresso: { fracao: m.baixados / m.total, restante: null, rotulo: "download" },
-          });
-        } else if (m.situacao === "abrindo") {
-          // zera a barra: senão o título da aba fica em "99%" do download
-          estado.set({ mensagem: "Preparando a IA...", progresso: { fracao: 0, restante: null, rotulo: "" } });
-        }
-      },
-    );
-
-    let jaDeuDica = false;
     const recorte = trecho ? recortarTrecho(s.audio.canais, s.audio.taxa, trecho) : null;
     const total = s.audio.canais[0].length;
+    let reservou = false;
     const tarefa = cliente.separar(recorte ? recorte.canais : s.audio.canais, s.audio.taxa, {
-      overlap: OVERLAP,
       aoProgresso: (p) => {
-        if (!jaDeuDica && p.restante !== null && p.restante > LONGO_DEMAIS) {
-          jaDeuDica = true;
-          void dicaDeDemora();
+        if (!reservou && p.etapa === "fila") {
+          reservou = true;
+          void carregarConta(); // o servidor já reservou a música: a lateral mostra
         }
+        if (cancelando) return;
         estado.set({
-          mensagem: `Pedaço ${Math.min(p.feitos + 1, p.total)} de ${p.total} · ${tempo(p.decorrido, false)} decorridos`,
-          progresso: { fracao: p.fracao, restante: p.restante, rotulo: "separando" },
+          mensagem: `${ETAPAS[p.etapa]} · ${tempo(p.decorrido, false)}`,
+          progresso: { fracao: p.fracao, restante: null, rotulo: p.etapa },
         });
       },
     });
     separacaoAtual = tarefa.id;
+    // a ficha é a da música de agora: se abrirem outra no meio, o resultado
+    // (que já contou na cota) ainda vai pra biblioteca com o nome certo
+    const ficha = s.arquivo;
+    const { bpm, tom } = estado.get();
+    const minha = () => separacaoAtual === tarefa.id;
     try {
       const r = await tarefa.resultado;
       const saidas = recorte ? encaixarTrecho(r.saidas, recorte, total, TAXA) : r.saidas;
-      receberStems(r.fontes, saidas, r.segundos, trecho);
-      const agora = estado.get();
-      if (chave && agora.arquivo) {
+      if (minha()) receberStems(r.fontes, saidas, r.segundos, trecho);
+      if (chave && ficha) {
         void salvarNoHistorico({
           chave,
-          nome: agora.arquivo.nome,
+          nome: ficha.nome,
           fontes: r.fontes,
           taxa: TAXA,
           amostras: saidas[0][0].length,
           segundos: r.segundos,
           saidas,
-          duracao: agora.arquivo.duracao,
-          bpm: agora.bpm && agora.bpm.bpm > 0 ? agora.bpm.bpm : null,
-          tom: agora.tom ? { camelot: agora.tom.camelot, curto: agora.tom.curto, nome: agora.tom.nome } : null,
+          duracao: ficha.duracao,
+          bpm: bpm && bpm.bpm > 0 ? bpm.bpm : null,
+          tom: tom ? { camelot: tom.camelot, curto: tom.curto, nome: tom.nome } : null,
         }).then(() => historico.atualizar());
+        if (!minha()) avisar(`Os stems de ${ficha.nome} ficaram prontos e foram pra biblioteca.`, "info", 6000);
       }
     } catch (e) {
+      if (!minha()) return; // abriram outra música: esta tela já não é dela
       const cancelado = e instanceof DOMException && e.name === "AbortError";
       const msg = e instanceof Error ? e.message : String(e);
+      if (e instanceof ErroApi && e.semLogin) login.sair();
       estado.set({
         fase: estado.get().stems ? "separado" : "pronto",
         progresso: null,
@@ -373,8 +412,9 @@ export function iniciarApp(raiz: HTMLElement) {
       });
       if (!cancelado) avisar(msg, "erro", 8000);
     } finally {
-      pararDeOlharModelo();
-      separacaoAtual = null;
+      if (minha()) separacaoAtual = null;
+      // a cota do mês pode ter mudado (ou o login caiu)
+      void carregarConta();
     }
   }
 
@@ -481,14 +521,8 @@ export function iniciarApp(raiz: HTMLElement) {
   };
   requestAnimationFrame(laco);
 
-  // Se o modelo já está no cache, abre em segundo plano: a 1ª separação
-  // começa na hora.
-  void modeloEmCache(BASE_MODELO).then((sim) => {
-    if (sim && estado.get().modelo.situacao === "parado") {
-      cliente.preparar(BASE_MODELO);
-      mudarModelo({ situacao: "abrindo", doCache: true });
-    }
-  });
+  if (login.erro) avisar("O login com o Google não foi concluído.", "info", 6000);
+  void carregarConta();
 
   return { abrirArquivo, alternarPlay, preset, definirLoopEmBatidas, mudarMesa, player, ajuda };
 }
