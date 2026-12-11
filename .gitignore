@@ -11,7 +11,7 @@ tools/out/
 __pycache__/
 *.pyc
 
-# pesos originais do pytorch (os do navegador ficam em public/models)
+# pesos do pytorch (os do servidor ficam no volume djset-pesos do Modal)
 *.th
 *.pt
 
